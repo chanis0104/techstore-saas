@@ -17,6 +17,7 @@ from django.core.paginator import Paginator
 from django.db.models import Avg, Count, F, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from .forms import AvisProduitForm, InscriptionVendeurForm
 from .models import AvisProduit, CodeVerification, ProfilBoutique, Produit, Reservation
@@ -258,6 +259,7 @@ def tableau_bord_vendeur(request):
             profil.whatsapp = request.POST.get("whatsapp", profil.whatsapp)
             profil.infos_livraison = request.POST.get("infos_livraison", profil.infos_livraison)
             profil.save()
+            messages.success(request, "Informations de la boutique mises à jour.")
             return redirect("vendeur")
 
         elif action == "ajouter_produit":
@@ -274,17 +276,20 @@ def tableau_bord_vendeur(request):
                 caracteristiques=request.POST.get("caracteristiques", ""),
                 image_base64=img_b64
             )
+            messages.success(request, "Article ajouté au catalogue.")
             return redirect("vendeur")
 
         elif action == "maj_stock":
             prod = get_object_or_404(Produit, id=request.POST.get("produit_id"), boutique=profil)
             prod.stock = max(0, int(request.POST.get("nouveau_stock", 0)))
             prod.save()
+            messages.success(request, f"Stock mis à jour pour {prod.nom}.")
             return redirect("vendeur")
 
         elif action == "supprimer_produit":
             prod = get_object_or_404(Produit, id=request.POST.get("produit_id"), boutique=profil)
             prod.delete()
+            messages.success(request, "Article supprimé.")
             return redirect("vendeur")
 
         elif action == "marquer_traitee":
@@ -297,7 +302,9 @@ def tableau_bord_vendeur(request):
             avis = get_object_or_404(AvisProduit, id=request.POST.get("avis_id"), produit__boutique=profil)
             avis.delete()
             messages.success(request, "Avis supprimé.")
-            return redirect("vendeur")
+            filtre_avis = request.POST.get("filtre_avis", "tous")
+            page_avis_num = request.POST.get("page_avis", "1")
+            return redirect(f"{reverse('vendeur')}?filtre_avis={filtre_avis}&page_avis={page_avis_num}#section-avis")
 
     produits = profil.produits.all().order_by("-date_ajout")
     reservations = Reservation.objects.filter(produit__boutique=profil).order_by("-date_reservation")
@@ -330,10 +337,20 @@ def tableau_bord_vendeur(request):
         .order_by("-date_ajout")[:5]
     )
 
-    derniers_avis = (
-        avis_qs.select_related("produit", "utilisateur")
-        .order_by("-id")[:10]
-    )
+    filtre_avis = request.GET.get("filtre_avis", "tous")
+    if filtre_avis not in ("tous", "comptes", "anonymes", "bas"):
+        filtre_avis = "tous"
+
+    avis_filtre_qs = avis_qs.select_related("produit", "utilisateur").order_by("-date_creation")
+    if filtre_avis == "comptes":
+        avis_filtre_qs = avis_filtre_qs.filter(utilisateur__isnull=False)
+    elif filtre_avis == "anonymes":
+        avis_filtre_qs = avis_filtre_qs.filter(utilisateur__isnull=True)
+    elif filtre_avis == "bas":
+        avis_filtre_qs = avis_filtre_qs.filter(note__lte=2)
+
+    paginator_avis = Paginator(avis_filtre_qs, 5)
+    page_avis = paginator_avis.get_page(request.GET.get("page_avis"))
 
     return render(request, "boutique/vendeur.html", {
         "profil": profil,
@@ -345,7 +362,8 @@ def tableau_bord_vendeur(request):
         "part_anonymes": part_anonymes,
         "taux_engagement": taux_engagement,
         "produits_sans_avis": produits_sans_avis,
-        "derniers_avis": derniers_avis,
+        "page_avis": page_avis,
+        "filtre_avis": filtre_avis,
     })
 
 
