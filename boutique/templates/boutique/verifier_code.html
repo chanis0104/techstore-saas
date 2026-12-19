@@ -1,0 +1,36 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <title>Vérification du code OTP</title>
+</head>
+<body>
+  <h1>Vérification de votre adresse e-mail</h1>
+  <p>Un code à 6 chiffres a été envoyé à <strong>{{ email }}</strong>.</p>
+
+  {% if messages %}
+    <ul>
+      {% for message in messages %}
+        <li>{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  <form method="post">
+    {% csrf_token %}
+    <label for="code">Code à 6 chiffres</label>
+    <input type="text" id="code" name="code" maxlength="6" pattern="\d{6}" required autofocus>
+    <button type="submit" name="action" value="verifier">Valider le code</button>
+  </form>
+
+  <form method="post" style="margin-top: 1rem;">
+    {% csrf_token %}
+    <button type="submit" name="action" value="renvoyer">Renvoyer le code</button>
+  </form>
+
+  <p style="margin-top: 1rem;">
+    <a href="{% url 'connexion' %}">Retour à la connexion</a>
+  </p>
+</body>
+</html>

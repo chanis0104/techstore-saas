@@ -1,6 +1,12 @@
+import hashlib
 import re
-from django.db import models
+import secrets
+from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+from django.db.models import Avg
+from django.utils import timezone
 from django.utils.text import slugify
 
 
@@ -46,6 +52,17 @@ class ProfilBoutique(models.Model):
                 counter += 1
             self.slug = slug
         super().save(*args, **kwargs)
+
+    def moyenne_avis(self):
+        stats = AvisProduit.objects.filter(produit__boutique=self).aggregate(
+            moyenne=Avg('note')
+        )
+        if stats['moyenne'] is None:
+            return None
+        return round(stats['moyenne'], 1)
+
+    def nombre_avis(self):
+        return AvisProduit.objects.filter(produit__boutique=self).count()
 
     def __str__(self):
         return f"{self.nom} ({self.get_secteur_display()})"
@@ -123,6 +140,15 @@ class Produit(models.Model):
     image_base64 = models.TextField(blank=True, null=True)
     date_ajout = models.DateTimeField(auto_now_add=True)
 
+    def moyenne_avis(self):
+        stats = self.avis.aggregate(moyenne=Avg('note'))
+        if stats['moyenne'] is None:
+            return None
+        return round(stats['moyenne'], 1)
+
+    def nombre_avis(self):
+        return self.avis.count()
+
     def __str__(self):
         return f"{self.nom} ({self.boutique.nom})"
 
@@ -134,3 +160,82 @@ class Reservation(models.Model):
 
     def __str__(self):
         return f"Réservation #{self.id} - {self.produit.nom}"
+
+
+class AvisProduit(models.Model):
+    produit = models.ForeignKey(
+        Produit,
+        on_delete=models.CASCADE,
+        related_name='avis',
+    )
+    utilisateur = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+    )
+    note = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(5)]
+    )
+    commentaire = models.TextField(blank=True)
+    date_creation = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date_creation']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['produit', 'utilisateur'],
+                condition=models.Q(utilisateur__isnull=False),
+                name='unique_avis_produit_utilisateur',
+            )
+        ]
+
+    def __str__(self):
+        auteur = self.utilisateur.username if self.utilisateur else 'Anonyme'
+        return f"{self.note}★ - {self.produit.nom} ({auteur})"
+
+
+class CodeVerification(models.Model):
+    utilisateur = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='codes_verification',
+    )
+    email = models.EmailField()
+    code_hash = models.CharField(max_length=64)
+    cree_le = models.DateTimeField(auto_now_add=True)
+    expire_le = models.DateTimeField()
+    dernier_envoi_le = models.DateTimeField(auto_now_add=True)
+    tentatives = models.PositiveSmallIntegerField(default=0)
+    utilise = models.BooleanField(default=False)
+
+    MAX_TENTATIVES = 5
+    COOLDOWN_SECONDES = 60
+
+    @staticmethod
+    def generer_code():
+        return f"{secrets.randbelow(1_000_000):06d}"
+
+    @staticmethod
+    def hasher_code(code_clair: str) -> str:
+        return hashlib.sha256(code_clair.encode('utf-8')).hexdigest()
+
+    def est_expire(self) -> bool:
+        return timezone.now() >= self.expire_le
+
+    def verifier_code(self, code_clair: str) -> bool:
+        if self.utilise or self.est_expire() or self.tentatives >= self.MAX_TENTATIVES:
+            return False
+        self.tentatives += 1
+        valide = secrets.compare_digest(
+            self.code_hash,
+            self.hasher_code(code_clair.strip()),
+        )
+        if valide:
+            self.utilise = True
+        self.save(update_fields=['tentatives', 'utilise'])
+        return valide
+
+    def __str__(self):
+        statut = "utilisé" if self.utilise else "actif"
+        return f"OTP {self.email} ({statut})"

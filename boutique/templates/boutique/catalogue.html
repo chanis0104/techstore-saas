@@ -7,19 +7,19 @@
     <title>{{ profil.nom }} - Vitrine</title>
     <link rel="stylesheet" href="{% static 'css/global.css' %}">
     <meta name="theme-color" content="#0284c7">
-<link rel="manifest" href="/static/manifest.json">
-<link rel="apple-touch-icon" href="/static/icons/icon-192.jpeg">
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.jpeg">
 
     <!-- Tailwind CSS CDN -->
     <script src="https://tailwindcss.com"></script>
 </head>
-<body 
+<body
     data-slug="{{ profil.slug }}"
     data-nom="{{ profil.nom }}"
     data-whatsapp="{{ profil.whatsapp_clean }}"
     data-url-ia="{% url 'assistant_ia' %}"
     data-csrf="{{ csrf_token }}"
-    class="bg-slate-950 text-slate-100 min-h-screen flex flex-col" 
+    class="bg-slate-950 text-slate-100 min-h-screen flex flex-col"
     style="background-color: #020617; color: #f8fafc; font-family: sans-serif; min-height: 100vh; display: flex; flex-direction: column; margin: 0;">
 
     <!-- En-tête de la Boutique (Fixé en haut de l'écran) -->
@@ -106,15 +106,15 @@
 
     <!-- Corps de la page / Catalogue avec flex-grow pour pousser le footer tout en bas -->
     <main style="max-width: 72rem; margin: 0 auto; padding: 16px; flex-grow: 1; width: 100%; padding-top: 150px; box-sizing: border-box;">
-        
+
         <!-- En-tête de section avec le titre et le compteur de visiteurs (icône d'œil) -->
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 12px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
             <h2 style="font-size: 1.1rem; font-weight: 600; color: #e2e8f0; margin: 0;">
-                📦 Articles Disponibles ({{ produits.count }})
+                📦 Articles Disponibles ({{ total_produits|default:produits.paginator.count }})
             </h2>
             <div style="font-size: 12px; color: #94a3b8; display: flex; align-items: center; gap: 6px; background: #0f172a; border: 1px solid #1e293b; padding: 6px 12px; border-radius: 10px;">
                 <span>👁️</span>
-                <span><strong style="color: #60a5fa;">{{ profil.vues|default:1 }}</strong> visites</span>
+                <span><strong style="color: #60a5fa;">{{ profil.vues|default:0 }}</strong> visites</span>
             </div>
         </div>
 
@@ -123,10 +123,10 @@
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
                 {% for produit in produits %}
                 <div style="background: #0f172a; border: 1px solid #1e293b; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.3);">
-                    
+
                     {% if produit.image_base64 %}
                     <!-- Image cliquable pour zoomer en grand via attributs data-* -->
-                    <div 
+                    <div
                         data-titre="{{ produit.nom }}"
                         data-prix="{{ produit.prix }}"
                         data-desc="{{ produit.caracteristiques|default:'' }}"
@@ -135,11 +135,25 @@
                         <img src="{{ produit.image_base64 }}" alt="{{ produit.nom }}" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
                     </div>
                     {% endif %}
-                    
+
                     <div style="padding: 12px; display: flex; flex-direction: column; flex-grow: 1;">
                         <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #60a5fa; font-weight: 600; margin-bottom: 4px;">{{ produit.get_categorie_display|default:produit.categorie }}</span>
-                        <h3 style="font-size: 14px; font-weight: bold; color: white; margin: 0 0 8px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">{{ produit.nom }}</h3>
-                        
+                        <h3 style="font-size: 14px; font-weight: bold; color: white; margin: 0 0 6px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">{{ produit.nom }}</h3>
+
+                        <!-- Notes étoiles + lien Noter -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin-bottom: 8px; gap: 6px;">
+                            <span style="color: #facc15; font-weight: 600;">
+                                {% if produit.note_moyenne %}
+                                    ⭐ {{ produit.note_moyenne|floatformat:1 }}/5 ({{ produit.nb_avis }})
+                                {% else %}
+                                    ☆ Aucun avis
+                                {% endif %}
+                            </span>
+                            <a href="{% url 'ajouter_avis_produit' produit.id %}" style="color: #60a5fa; text-decoration: none; font-weight: 600; white-space: nowrap;">
+                                Noter
+                            </a>
+                        </div>
+
                         <!-- Bouton pour afficher/masquer les caractéristiques -->
                         {% if produit.caracteristiques %}
                         <div style="margin-bottom: 12px;">
@@ -147,14 +161,14 @@
                                 <span>📄 Fiche technique</span>
                                 <span id="arrow-{{ produit.id }}" style="transition: transform 0.2s;">▼</span>
                             </button>
-                            
+
                             <!-- Contenu des caractéristiques (Caché par défaut) -->
                             <div id="carac-{{ produit.id }}" style="display: none; margin-top: 8px; background: rgba(2, 6, 23, 0.7); border: 1px solid #1e293b; padding: 10px; border-radius: 10px; font-size: 11px; color: #cbd5e1; line-height: 1.4;">
                                 {{ produit.caracteristiques }}
                             </div>
                         </div>
                         {% endif %}
-                        
+
                         <div style="margin-top: auto; padding-top: 12px; border-top: 1px solid #1e293b; display: flex; flex-direction: column; gap: 8px;">
                             <div style="display: flex; justify-content: space-between; align-items: center;">
                                 <span style="font-size: 13px; font-weight: 800; color: #4ade80;">{{ produit.prix }} FCFA</span>
@@ -164,12 +178,12 @@
                             </div>
 
                             <div style="display: flex; flex-direction: column; gap: 6px;">
-                                <button 
-                                    type="button" 
+                                <button
+                                    type="button"
                                     data-id="{{ produit.id }}"
                                     data-nom="{{ produit.nom }}"
                                     data-prix="{{ produit.prix }}"
-                                    onclick="ajouterAuPanier(this.dataset.id, this.dataset.nom, this.dataset.prix)" 
+                                    onclick="ajouterAuPanier(this.dataset.id, this.dataset.nom, this.dataset.prix)"
                                     style="background: #1e293b; border: 1px solid #334155; color: white; font-size: 11px; font-weight: 600; padding: 8px; border-radius: 10px; cursor: pointer;">
                                     🛒 Ajouter au panier
                                 </button>
@@ -224,71 +238,71 @@
         Propulsé par la plateforme e-commerce multi-tenant SaaS • Tous droits réservés
     </footer>
 
-    <!-- Scripts JavaScript purs (sans balises Django internes pour éviter les soulignements rouges) -->
+    <!-- Scripts JavaScript purs -->
     <script>
         const BODY_DATA = document.body.dataset;
         const CLE_PANIER = "panier_" + (BODY_DATA.slug || "default");
         let panier = JSON.parse(localStorage.getItem(CLE_PANIER) || "[]");
 
         function ajusterGrillePC() {
-            const grid = document.querySelector('.grid');
+            const grid = document.querySelector(".grid");
             if (grid) {
                 if (window.innerWidth >= 1024) {
-                    grid.style.gridTemplateColumns = 'repeat(4, minmax(0, 1fr))';
+                    grid.style.gridTemplateColumns = "repeat(4, minmax(0, 1fr))";
                 } else if (window.innerWidth >= 640) {
-                    grid.style.gridTemplateColumns = 'repeat(3, minmax(0, 1fr))';
+                    grid.style.gridTemplateColumns = "repeat(3, minmax(0, 1fr))";
                 } else {
-                    grid.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
+                    grid.style.gridTemplateColumns = "repeat(2, minmax(0, 1fr))";
                 }
             }
         }
-        window.addEventListener('resize', ajusterGrillePC);
-        window.addEventListener('DOMContentLoaded', ajusterGrillePC);
+        window.addEventListener("resize", ajusterGrillePC);
+        window.addEventListener("DOMContentLoaded", ajusterGrillePC);
 
         function toggleChatIA() {
-            const modalChat = document.getElementById('modal-chat-ia');
-            if (modalChat.style.display === 'none' || modalChat.style.display === '') {
-                modalChat.style.display = 'flex';
+            const modalChat = document.getElementById("modal-chat-ia");
+            if (modalChat.style.display === "none" || modalChat.style.display === "") {
+                modalChat.style.display = "flex";
             } else {
-                modalChat.style.display = 'none';
+                modalChat.style.display = "none";
             }
         }
 
         function ouvrirImageDepuisElement(element) {
-            const img = element.querySelector('img');
-            const imgSrc = img ? img.src : '';
-            const titre = element.dataset.titre || '';
-            const prix = element.dataset.prix || '';
-            const desc = element.dataset.desc || 'Aucune description spécifique.';
+            const img = element.querySelector("img");
+            const imgSrc = img ? img.src : "";
+            const titre = element.dataset.titre || "";
+            const prix = element.dataset.prix || "";
+            const desc = element.dataset.desc || "Aucune description spécifique.";
 
-            document.getElementById('modal-img-src').src = imgSrc;
-            document.getElementById('modal-img-titre').textContent = titre;
-            document.getElementById('modal-img-prix').textContent = prix + " FCFA";
-            document.getElementById('modal-img-desc').textContent = desc;
-            document.getElementById('modal-image').style.display = 'flex';
+            document.getElementById("modal-img-src").src = imgSrc;
+            document.getElementById("modal-img-titre").textContent = titre;
+            document.getElementById("modal-img-prix").textContent = prix + " FCFA";
+            document.getElementById("modal-img-desc").textContent = desc;
+            document.getElementById("modal-image").style.display = "flex";
         }
 
         function fermerImageModal() {
-            document.getElementById('modal-image').style.display = 'none';
+            document.getElementById("modal-image").style.display = "none";
         }
 
         function toggleCaracteristiques(produitId) {
-            const caracDiv = document.getElementById('carac-' + produitId);
-            const arrow = document.getElementById('arrow-' + produitId);
-            
+            const caracDiv = document.getElementById("carac-" + produitId);
+            const arrow = document.getElementById("arrow-" + produitId);
+
             if (caracDiv) {
-                if (caracDiv.style.display === 'none' || caracDiv.style.display === '') {
-                    caracDiv.style.display = 'block';
-                    if (arrow) arrow.style.transform = 'rotate(180deg)';
+                if (caracDiv.style.display === "none" || caracDiv.style.display === "") {
+                    caracDiv.style.display = "block";
+                    if (arrow) arrow.style.transform = "rotate(180deg)";
                 } else {
-                    caracDiv.style.display = 'none';
-                    if (arrow) arrow.style.transform = 'rotate(0deg)';
+                    caracDiv.style.display = "none";
+                    if (arrow) arrow.style.transform = "rotate(0deg)";
                 }
             }
         }
 
         function extraireNombre(prixTexte) {
-            const chiffres = String(prixTexte).replace(/\D/g, '');
+            const chiffres = String(prixTexte).replace(/\D/g, "");
             return chiffres ? parseInt(chiffres, 10) : 0;
         }
 
@@ -319,19 +333,19 @@
         }
 
         function majInterfacePanier() {
-            const compteur = document.getElementById('panier-compteur');
-            const liste = document.getElementById('panier-liste');
-            const totalEl = document.getElementById('panier-total');
+            const compteur = document.getElementById("panier-compteur");
+            const liste = document.getElementById("panier-liste");
+            const totalEl = document.getElementById("panier-total");
             const nbArticles = panier.reduce((acc, item) => acc + item.quantite, 0);
-            
+
             compteur.textContent = nbArticles;
-            
+
             if (panier.length === 0) {
                 liste.innerHTML = '<p style="color: #64748b; text-align: center; padding: 20px;">Votre panier est vide pour le moment.</p>';
                 totalEl.textContent = "0 FCFA";
                 return;
             }
-            
+
             let total = 0;
             liste.innerHTML = panier.map(item => {
                 const prixUnitaire = extraireNombre(item.prix);
@@ -346,18 +360,18 @@
                             Retirer
                         </button>
                     </div>`;
-            }).join('');
-            
-            totalEl.textContent = total.toLocaleString('fr-FR') + " FCFA";
+            }).join("");
+
+            totalEl.textContent = total.toLocaleString("fr-FR") + " FCFA";
         }
 
         function ouvrirPanier() {
             majInterfacePanier();
-            document.getElementById('modal-panier').style.display = 'flex';
+            document.getElementById("modal-panier").style.display = "flex";
         }
 
         function fermerPanier() {
-            document.getElementById('modal-panier').style.display = 'none';
+            document.getElementById("modal-panier").style.display = "none";
         }
 
         function commanderPanierWhatsApp() {
@@ -365,41 +379,41 @@
                 alert("Votre panier est vide !");
                 return;
             }
-            const lignes = panier.map(item => `• ${item.quantite}x ${item.nom} (${item.prix} FCFA)`).join('\n');
-            const total = document.getElementById('panier-total').textContent;
-            const nomBoutique = BODY_DATA.nom || 'la boutique';
+            const lignes = panier.map(item => `• ${item.quantite}x ${item.nom} (${item.prix} FCFA)`).join("\n");
+            const total = document.getElementById("panier-total").textContent;
+            const nomBoutique = BODY_DATA.nom || "la boutique";
             const message = `Bonjour *${nomBoutique}* ! 👋\nJe souhaite commander les articles suivants :\n\n${lignes}\n\n💰 *Total estimé :* ${total}`;
-            const tel = BODY_DATA.whatsapp || '';
-            window.open(`https://wa.me/${tel}?text=${encodeURIComponent(message)}`, '_blank');
+            const tel = BODY_DATA.whatsapp || "";
+            window.open(`https://wa.me/${tel}?text=${encodeURIComponent(message)}`, "_blank");
         }
 
         function afficherToast(texte) {
-            const toast = document.getElementById('toast-panier');
+            const toast = document.getElementById("toast-panier");
             toast.textContent = texte;
-            toast.style.display = 'block';
-            setTimeout(() => toast.style.display = 'none', 2500);
+            toast.style.display = "block";
+            setTimeout(() => toast.style.display = "none", 2500);
         }
 
         majInterfacePanier();
 
         async function envoyerMessageIA(e) {
             e.preventDefault();
-            const input = document.getElementById('chat-input');
-            const chatBox = document.getElementById('chat-box');
+            const input = document.getElementById("chat-input");
+            const chatBox = document.getElementById("chat-box");
             const message = input.value.trim();
-            
+
             if (!message) return;
-            
+
             chatBox.innerHTML += `<div style="background: rgba(37, 99, 235, 0.2); border: 1px solid rgba(59, 130, 246, 0.3); color: #eff6ff; padding: 10px 14px; border-radius: 16px; max-width: 85%; margin-left: auto; line-height: 1.4;">${message}</div>`;
-            input.value = '';
+            input.value = "";
             chatBox.scrollTop = chatBox.scrollHeight;
-            
+
             try {
                 const response = await fetch(BODY_DATA.urlIa, {
-                    method: 'POST',
+                    method: "POST",
                     headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': BODY_DATA.csrf
+                        "Content-Type": "application/json",
+                        "X-CSRFToken": BODY_DATA.csrf
                     },
                     body: JSON.stringify({
                         message: message,

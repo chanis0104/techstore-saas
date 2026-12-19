@@ -1,21 +1,26 @@
 import base64
+import io
 import json
 import re
-import io
 import time
-from PIL import Image
 from google import genai
 from google.genai import types
+from PIL import Image
 from django.conf import settings
+from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
-from django.core.paginator import Paginator
+from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.db.models import F
+from django.core.paginator import Paginator
+from django.db.models import Avg, Count, F
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from .models import ProfilBoutique, Produit, Reservation
+from django.utils import timezone
+from .forms import AvisProduitForm, InscriptionVendeurForm
+from .models import AvisProduit, CodeVerification, ProfilBoutique, Produit, Reservation
+from .utils_otp import envoyer_otp_inscription
 
 
 def alleger_image_b64(image_file):
@@ -27,12 +32,12 @@ def alleger_image_b64(image_file):
         img.thumbnail((800, 800))
         buffer = io.BytesIO()
         img.save(buffer, format="JPEG", quality=75, optimize=True)
-        encoded = base64.b64encode(buffer.getvalue()).decode('utf-8')
+        encoded = base64.b64encode(buffer.getvalue()).decode("utf-8")
         return f"data:image/jpeg;base64,{encoded}"
     except Exception:
         try:
             image_file.seek(0)
-            encoded = base64.b64encode(image_file.read()).decode('utf-8')
+            encoded = base64.b64encode(image_file.read()).decode("utf-8")
             return f"data:{image_file.content_type};base64,{encoded}"
         except Exception:
             return ""
@@ -42,17 +47,17 @@ def accueil(request):
     """Gère l'arrivée sur la racine du site (/) en excluant la boutique admin."""
     if request.user.is_authenticated and not request.user.is_superuser:
         return redirect("vendeur")
-        
+
     boutiques = ProfilBoutique.objects.exclude(user__is_superuser=True).order_by("-id")
-    
+
     if not boutiques.exists():
         return render(request, "boutique/annuaire_boutiques.html", {
             "secteurs": ProfilBoutique.SECTEURS
         })
-        
+
     if boutiques.count() == 1:
         return redirect("catalogue", boutique_slug=boutiques.first().slug)
-        
+
     return render(request, "boutique/annuaire_boutiques.html", {
         "boutiques": boutiques,
         "secteurs": ProfilBoutique.SECTEURS
@@ -69,52 +74,157 @@ def annuaire_boutiques(request):
 
 
 def inscription_vendeur(request):
-    """Gère l'inscription d'un nouveau marchand et crée sa boutique associée."""
+    """Gère l'inscription d'un marchand, envoie un OTP par e-mail et bloque l'accès avant validation."""
     if request.user.is_authenticated:
-        return redirect('vendeur')
-        
-    if request.method == 'POST':
-        form = UserCreationForm(request.POST)
-        nom_boutique = request.POST.get('nom_boutique')
-        secteur = request.POST.get('secteur', 'TELECOM')
-        whatsapp = request.POST.get('whatsapp')
-        
+        return redirect("vendeur")
+
+    if request.method == "POST":
+        form = InscriptionVendeurForm(request.POST)
+        nom_boutique = request.POST.get("nom_boutique")
+        secteur = request.POST.get("secteur", "TELECOM")
+        whatsapp = request.POST.get("whatsapp")
+
         if form.is_valid():
-            user = form.save()
+            user = form.save(commit=False)
+            user.email = form.cleaned_data["email"]
+            user.is_active = False
+            user.save()
+
             ProfilBoutique.objects.create(
                 user=user,
                 nom=nom_boutique or f"Boutique de {user.username}",
                 secteur=secteur,
-                whatsapp=whatsapp or ""
+                whatsapp=whatsapp or "",
             )
-            login(request, user, backend='django.contrib.auth.backends.ModelBackend')
-            return redirect('vendeur')
+
+            try:
+                envoyer_otp_inscription(user, user.email)
+            except Exception:
+                messages.warning(
+                    request,
+                    "Compte créé, mais l'envoi de l'e-mail a échoué. Cliquez sur Renvoyer le code.",
+                )
+
+            request.session["pending_otp_user_id"] = user.id
+            messages.info(
+                request,
+                f"Un code à 6 chiffres a été envoyé à {user.email}.",
+            )
+            return redirect("verifier_code")
     else:
-        form = UserCreationForm()
-        
-    return render(request, 'boutique/inscription.html', {
-        'form': form,
-        'secteurs': ProfilBoutique.SECTEURS
-    })
+        form = InscriptionVendeurForm()
+
+    return render(
+        request,
+        "boutique/inscription.html",
+        {"form": form, "secteurs": ProfilBoutique.SECTEURS},
+    )
+
+
+def verifier_code(request):
+    """Valide le code OTP à 6 chiffres et active le compte avant redirection vers connexion."""
+    user_id = request.session.get("pending_otp_user_id")
+    if not user_id:
+        messages.error(request, "Aucune inscription en attente de vérification.")
+        return redirect("inscription")
+
+    user = get_object_or_404(User, pk=user_id)
+    if user.is_active:
+        request.session.pop("pending_otp_user_id", None)
+        messages.success(request, "Votre compte est déjà vérifié. Connectez-vous.")
+        return redirect("connexion")
+
+    dernier_otp = (
+        CodeVerification.objects.filter(utilisateur=user, utilise=False)
+        .order_by("-cree_le")
+        .first()
+    )
+
+    if request.method == "POST":
+        action = request.POST.get("action", "verifier")
+
+        if action == "renvoyer":
+            if dernier_otp:
+                ecart = (timezone.now() - dernier_otp.dernier_envoi_le).total_seconds()
+                reste = int(CodeVerification.COOLDOWN_SECONDES - ecart)
+                if reste > 0:
+                    messages.warning(
+                        request,
+                        f"Patientez {reste} secondes avant de renvoyer un code.",
+                    )
+                    return redirect("verifier_code")
+            try:
+                envoyer_otp_inscription(user, user.email)
+                messages.success(request, "Un nouveau code a été envoyé.")
+            except Exception:
+                messages.error(request, "Impossible d'envoyer l'e-mail pour le moment.")
+            return redirect("verifier_code")
+
+        code_saisi = request.POST.get("code", "").strip()
+        if not dernier_otp or dernier_otp.est_expire():
+            messages.error(request, "Code expiré. Cliquez sur Renvoyer le code.")
+            return redirect("verifier_code")
+
+        if dernier_otp.tentatives >= CodeVerification.MAX_TENTATIVES:
+            messages.error(
+                request,
+                "Nombre maximal de tentatives atteint. Renvoyez un nouveau code.",
+            )
+            return redirect("verifier_code")
+
+        if dernier_otp.verifier_code(code_saisi):
+            user.is_active = True
+            user.save(update_fields=["is_active"])
+            request.session.pop("pending_otp_user_id", None)
+            messages.success(
+                request,
+                "Compte vérifié avec succès ! Connectez-vous avec vos identifiants.",
+            )
+            return redirect("connexion")
+
+        restantes = CodeVerification.MAX_TENTATIVES - dernier_otp.tentatives
+        messages.error(
+            request,
+            f"Code invalide. Il vous reste {restantes} tentative(s).",
+        )
+
+    return render(
+        request,
+        "boutique/verifier_code.html",
+        {"email": user.email, "dernier_otp": dernier_otp},
+    )
 
 
 def connexion_vendeur(request):
     """Gère la connexion des marchands existants avec affichage des erreurs dans le terminal."""
     if request.user.is_authenticated:
-        return redirect('vendeur')
-        
-    if request.method == 'POST':
+        return redirect("vendeur")
+
+    if request.method == "POST":
+        username_saisi = request.POST.get("username", "").strip()
+        user_inactif = User.objects.filter(
+            username__iexact=username_saisi,
+            is_active=False,
+        ).first()
+        if user_inactif:
+            request.session["pending_otp_user_id"] = user_inactif.id
+            messages.warning(
+                request,
+                "Votre compte n'est pas encore vérifié. Saisissez le code reçu par e-mail.",
+            )
+            return redirect("verifier_code")
+
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
             login(request, user)
-            return redirect('vendeur')
+            return redirect("vendeur")
         else:
             print(f"[DEBUG CONNEXION] Échec de connexion. Erreurs : {form.errors}")
     else:
         form = AuthenticationForm()
-        
-    return render(request, 'boutique/connexion.html', {"form": form})
+
+    return render(request, "boutique/connexion.html", {"form": form})
 
 
 def deconnexion_vendeur(request):
@@ -187,26 +297,96 @@ def tableau_bord_vendeur(request):
     })
 
 
+def _est_bot(request):
+    """Ignore les requêtes non-GET, le préchargement et les crawlers courants."""
+    if request.method != "GET":
+        return True
+    if request.headers.get("Sec-Purpose") in ("prefetch", "prerender"):
+        return True
+    ua = (request.META.get("HTTP_USER_AGENT") or "").lower()
+    return any(
+        mot in ua
+        for mot in ("bot", "crawler", "spider", "preview", "curl", "python-requests")
+    )
+
+
 def catalogue_boutique(request, boutique_slug):
-    """Affiche la vitrine publique d'une boutique avec compteur de vues et pagination anti-saturation RAM."""
+    """Affiche la vitrine publique d'une boutique avec compteur de vues dédupliqué, notes et pagination."""
     profil = get_object_or_404(ProfilBoutique, slug=boutique_slug)
-    
-    # Incrémente les vues de +1 directement en base de données
-    ProfilBoutique.objects.filter(pk=profil.pk).update(vues=F('vues') + 1)
-    profil.refresh_from_db()
-    
-    # Récupération des produits
-    produits_list = profil.produits.all().order_by("-date_ajout")
-    
-    # Pagination : maximum 12 produits par page pour éviter le crash 502 / Out of Memory
+
+    est_proprietaire = (
+        request.user.is_authenticated and profil.user_id == request.user.id
+    )
+
+    if not est_proprietaire and not _est_bot(request):
+        ttl_secondes = 86400  # 24 h
+        now = timezone.now().timestamp()
+
+        session_key = f"boutique_vue_{profil.pk}"
+        derniere_vue_session = request.session.get(session_key, 0)
+        deja_compte_session = (now - derniere_vue_session) < ttl_secondes
+
+        deja_compte_user = False
+        cache_user_key = None
+        if request.user.is_authenticated:
+            cache_user_key = f"boutique_vue_u_{profil.pk}_{request.user.pk}"
+            deja_compte_user = cache.get(cache_user_key) is not None
+
+        if not deja_compte_session and not deja_compte_user:
+            ProfilBoutique.objects.filter(pk=profil.pk).update(vues=F("vues") + 1)
+            profil.refresh_from_db()
+            request.session[session_key] = now
+            if cache_user_key:
+                cache.set(cache_user_key, 1, timeout=ttl_secondes)
+
+    produits_list = (
+        profil.produits.annotate(
+            note_moyenne=Avg("avis__note"),
+            nb_avis=Count("avis"),
+        )
+        .order_by("-date_ajout")
+    )
+
     paginator = Paginator(produits_list, 12)
-    page_number = request.GET.get('page')
+    page_number = request.GET.get("page")
     produits = paginator.get_page(page_number)
-    
+
     return render(request, "boutique/catalogue.html", {
         "profil": profil,
-        "produits": produits
+        "produits": produits,
+        "total_produits": paginator.count,
     })
+
+
+@login_required(login_url="connexion")
+def ajouter_avis_produit(request, produit_id):
+    """Permet à un utilisateur connecté d'ajouter ou modifier son avis sur un produit."""
+    produit = get_object_or_404(Produit, pk=produit_id)
+    avis_existant = AvisProduit.objects.filter(
+        produit=produit,
+        utilisateur=request.user,
+    ).first()
+
+    if request.method == "POST":
+        form = AvisProduitForm(request.POST, instance=avis_existant)
+        if form.is_valid():
+            avis = form.save(commit=False)
+            avis.produit = produit
+            avis.utilisateur = request.user
+            avis.save()
+            messages.success(
+                request,
+                "Ton avis a bien été mis à jour." if avis_existant else "Merci pour ton avis !",
+            )
+            return redirect("catalogue", boutique_slug=produit.boutique.slug)
+    else:
+        form = AvisProduitForm(instance=avis_existant)
+
+    return render(
+        request,
+        "boutique/formulaire_avis.html",
+        {"produit": produit, "form": form, "avis_existant": avis_existant},
+    )
 
 
 def appeler_gemini(instruction, prompt_complet, api_key):
@@ -217,7 +397,7 @@ def appeler_gemini(instruction, prompt_complet, api_key):
         "gemini-3.6-flash",
         "gemini-3.1-flash-lite",
     ]
-    
+
     client = genai.Client(api_key=api_key)
     derniere_erreur = ""
 
@@ -246,7 +426,7 @@ def assistant_ia_vue(request):
     """Endpoint AJAX pour l'assistant IA connecté au stock, avec protections anti-spam."""
     if request.method != "POST":
         return JsonResponse({"erreur": "Méthode non autorisée"}, status=405)
-        
+
     try:
         data = json.loads(request.body)
         message_client = data.get("message", "").strip()
@@ -258,27 +438,24 @@ def assistant_ia_vue(request):
     if not message_client:
         return JsonResponse({"reponse": "Écris-moi un petit message !"})
 
-    # --- BLOC DE LIMITATION DEMANDÉ ---
     if len(message_client) > 500:
         return JsonResponse({"reponse": "Ton message est un peu trop long (500 caractères maximum)."})
 
-    client_ip = request.META.get('HTTP_X_FORWARDED_FOR', request.META.get('REMOTE_ADDR'))
+    client_ip = request.META.get("HTTP_X_FORWARDED_FOR", request.META.get("REMOTE_ADDR"))
     if client_ip:
-        client_ip = client_ip.split(',')[0].strip()
+        client_ip = client_ip.split(",")[0].strip()
     else:
         client_ip = "unknown"
 
     cache_key = f"rate_limit_ai_{client_ip}"
     requetes_recentes = cache.get(cache_key, 0)
 
-    # Maximum 12 messages par minute par visiteur
     if requetes_recentes >= 12:
         return JsonResponse({
             "reponse": "Oups ! Tu envoies des messages trop rapidement. Attends une petite minute."
         }, status=429)
 
     cache.set(cache_key, requetes_recentes + 1, timeout=60)
-    # ----------------------------------
 
     API_KEY = getattr(settings, "GEMINI_API_KEY", "").strip()
     if not API_KEY:
@@ -317,10 +494,10 @@ def assistant_ia_vue(request):
     )
 
     succes, resultat = appeler_gemini(instructions_systeme, prompt_complet, API_KEY)
-    
+
     if succes:
         historique.append(f"Vendeur : {resultat}")
         request.session[cle_session] = historique
         return JsonResponse({"reponse": resultat})
-        
+
     return JsonResponse({"reponse": "Désolé, je rencontre un petit souci de connexion. Pouvez-vous répéter ?"})
