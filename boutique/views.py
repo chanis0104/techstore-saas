@@ -14,7 +14,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.paginator import Paginator
-from django.db.models import Avg, Count, F
+from django.db.models import Avg, Count, F, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
@@ -41,6 +41,14 @@ def alleger_image_b64(image_file):
             return f"data:{image_file.content_type};base64,{encoded}"
         except Exception:
             return ""
+
+
+def _get_client_ip(request):
+    """Récupère l'IP réelle du client derrière un reverse proxy (Render)."""
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR") or "unknown"
 
 
 def accueil(request):
@@ -235,7 +243,7 @@ def deconnexion_vendeur(request):
 
 @login_required(login_url="connexion")
 def tableau_bord_vendeur(request):
-    """Tableau de bord sécurisé du marchand pour gérer sa boutique, ses produits et ses commandes."""
+    """Tableau de bord sécurisé du marchand pour gérer sa boutique, ses produits, ses commandes et ses stats."""
     profil, _ = ProfilBoutique.objects.get_or_create(
         user=request.user,
         defaults={"nom": f"Boutique de {request.user.username}", "whatsapp": ""}
@@ -285,15 +293,59 @@ def tableau_bord_vendeur(request):
             res.save()
             return redirect("vendeur")
 
+        elif action == "supprimer_avis":
+            avis = get_object_or_404(AvisProduit, id=request.POST.get("avis_id"), produit__boutique=profil)
+            avis.delete()
+            messages.success(request, "Avis supprimé.")
+            return redirect("vendeur")
+
     produits = profil.produits.all().order_by("-date_ajout")
     reservations = Reservation.objects.filter(produit__boutique=profil).order_by("-date_reservation")
+
+    avis_qs = AvisProduit.objects.filter(produit__boutique=profil)
+    stats_avis = avis_qs.aggregate(
+        total=Count("id"),
+        moyenne_globale=Avg("note"),
+        nb_comptes=Count("id", filter=Q(utilisateur__isnull=False)),
+        moyenne_comptes=Avg("note", filter=Q(utilisateur__isnull=False)),
+        nb_anonymes=Count("id", filter=Q(utilisateur__isnull=True)),
+        moyenne_anonymes=Avg("note", filter=Q(utilisateur__isnull=True)),
+        note_5=Count("id", filter=Q(note=5)),
+        note_4=Count("id", filter=Q(note=4)),
+        note_3=Count("id", filter=Q(note=3)),
+        note_2=Count("id", filter=Q(note=2)),
+        note_1=Count("id", filter=Q(note=1)),
+    )
+
+    total_avis = stats_avis["total"] or 0
+    nb_anonymes = stats_avis["nb_anonymes"] or 0
+    part_anonymes = round((nb_anonymes / total_avis) * 100, 1) if total_avis else 0.0
+    taux_engagement = (
+        round((total_avis / profil.vues) * 100, 2) if profil.vues else 0.0
+    )
+
+    produits_sans_avis = (
+        profil.produits.annotate(nb_avis=Count("avis"))
+        .filter(nb_avis=0, stock__gt=0)
+        .order_by("-date_ajout")[:5]
+    )
+
+    derniers_avis = (
+        avis_qs.select_related("produit", "utilisateur")
+        .order_by("-id")[:10]
+    )
 
     return render(request, "boutique/vendeur.html", {
         "profil": profil,
         "produits": produits,
         "reservations": reservations,
         "secteurs": ProfilBoutique.SECTEURS,
-        "categories": Produit.CATEGORIES
+        "categories": Produit.CATEGORIES,
+        "stats_avis": stats_avis,
+        "part_anonymes": part_anonymes,
+        "taux_engagement": taux_engagement,
+        "produits_sans_avis": produits_sans_avis,
+        "derniers_avis": derniers_avis,
     })
 
 
@@ -358,25 +410,44 @@ def catalogue_boutique(request, boutique_slug):
     })
 
 
-@login_required(login_url="connexion")
 def ajouter_avis_produit(request, produit_id):
-    """Permet à un utilisateur connecté d'ajouter ou modifier son avis sur un produit."""
+    """Permet à un client (connecté ou anonyme) d'ajouter ou modifier son avis sur un produit."""
     produit = get_object_or_404(Produit, pk=produit_id)
-    avis_existant = AvisProduit.objects.filter(
-        produit=produit,
-        utilisateur=request.user,
-    ).first()
+    avis_existant = None
+
+    if request.user.is_authenticated:
+        avis_existant = AvisProduit.objects.filter(
+            produit=produit,
+            utilisateur=request.user,
+        ).first()
 
     if request.method == "POST":
+        ip = _get_client_ip(request)
+        rate_key = f"avis_anon_{produit.pk}_{ip}"
+        session_key = f"avis_poste_{produit.pk}"
+
+        if not request.user.is_authenticated:
+            if request.session.get(session_key) or cache.get(rate_key):
+                messages.warning(
+                    request,
+                    "Vous avez déjà soumis un avis récent pour ce produit.",
+                )
+                return redirect("catalogue", boutique_slug=produit.boutique.slug)
+
         form = AvisProduitForm(request.POST, instance=avis_existant)
         if form.is_valid():
             avis = form.save(commit=False)
             avis.produit = produit
-            avis.utilisateur = request.user
+            avis.utilisateur = request.user if request.user.is_authenticated else None
             avis.save()
+
+            if not request.user.is_authenticated:
+                request.session[session_key] = True
+                cache.set(rate_key, 1, timeout=900)  # 15 min
+
             messages.success(
                 request,
-                "Ton avis a bien été mis à jour." if avis_existant else "Merci pour ton avis !",
+                "Votre avis a bien été mis à jour." if avis_existant else "Merci pour votre avis !",
             )
             return redirect("catalogue", boutique_slug=produit.boutique.slug)
     else:
@@ -441,12 +512,7 @@ def assistant_ia_vue(request):
     if len(message_client) > 500:
         return JsonResponse({"reponse": "Ton message est un peu trop long (500 caractères maximum)."})
 
-    client_ip = request.META.get("HTTP_X_FORWARDED_FOR", request.META.get("REMOTE_ADDR"))
-    if client_ip:
-        client_ip = client_ip.split(",")[0].strip()
-    else:
-        client_ip = "unknown"
-
+    client_ip = _get_client_ip(request)
     cache_key = f"rate_limit_ai_{client_ip}"
     requetes_recentes = cache.get(cache_key, 0)
 

@@ -6,11 +6,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Espace Vendeur — {{ profil.nom }}</title>
     <meta name="theme-color" content="#0284c7">
-<link rel="manifest" href="/static/manifest.json">
-<link rel="apple-touch-icon" href="/static/icons/icon-192.jpeg">
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.jpeg">
 
     <link rel="stylesheet" href="{% static 'css/global.css' %}">
-    <script src="https://tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
@@ -42,219 +42,334 @@
         </div>
     </header>
 
+    <!-- Messages Django -->
+    {% if messages %}
+        <div class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-6 space-y-2">
+            {% for message in messages %}
+                <div class="rounded-2xl px-4 py-3 text-xs font-bold border {% if message.tags == 'success' %}bg-emerald-50 text-emerald-800 border-emerald-200{% elif message.tags == 'warning' %}bg-amber-50 text-amber-800 border-amber-200{% else %}bg-blue-50 text-blue-800 border-blue-200{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
     <!-- Contenu Principal -->
-    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start flex-grow">
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-8 flex-grow">
 
-        <!-- COLONNE GAUCHE : PARAMÈTRES BOUTIQUE + AJOUT ARTICLE -->
-        <div class="lg:col-span-5 space-y-6">
-            
-            <!-- Section 1 : Paramètres Boutique -->
-            <section class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
-                    <span class="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-sm">🏪</span>
-                    <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Infos Boutique & WhatsApp</h2>
-                </div>
-                
-                <form method="POST" class="space-y-4">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="maj_profil">
-                    
-                    <div>
-                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Nom de la boutique</label>
-                        <input type="text" name="nom" value="{{ profil.nom }}" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
+        <!-- BANDEAU STATISTIQUES AVIS & VUES -->
+        <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-xs">
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Note globale</p>
+                <p class="text-2xl font-black text-slate-900 mt-1.5">
+                    {% if stats_avis.moyenne_globale %}⭐ {{ stats_avis.moyenne_globale|floatformat:1 }}/5{% else %}—{% endif %}
+                </p>
+                <p class="text-xs text-slate-500 mt-1">{{ stats_avis.total }} avis au total</p>
+            </div>
+
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-xs">
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Comptes vs Anonymes</p>
+                <p class="text-sm font-extrabold text-slate-900 mt-2">
+                    {% if stats_avis.moyenne_comptes %}{{ stats_avis.moyenne_comptes|floatformat:1 }}{% else %}—{% endif %}
+                    <span class="text-slate-400 text-xs">({{ stats_avis.nb_comptes }})</span>
+                    <span class="text-slate-300 mx-1">/</span>
+                    {% if stats_avis.moyenne_anonymes %}{{ stats_avis.moyenne_anonymes|floatformat:1 }}{% else %}—{% endif %}
+                    <span class="text-slate-400 text-xs">({{ stats_avis.nb_anonymes }})</span>
+                </p>
+                <p class="text-xs text-slate-500 mt-1">{{ part_anonymes }}% d'avis anonymes</p>
+            </div>
+
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-xs">
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Vues → Avis</p>
+                <p class="text-2xl font-black text-slate-900 mt-1.5">{{ taux_engagement }}%</p>
+                <p class="text-xs text-slate-500 mt-1">{{ profil.vues }} vues dédupliquées</p>
+            </div>
+
+            <div class="bg-white border border-slate-200/80 rounded-3xl p-5 shadow-xs">
+                <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Répartition (5★ → 1★)</p>
+                <p class="text-xs font-bold text-slate-800 mt-2 leading-relaxed">
+                    5★ {{ stats_avis.note_5 }} · 4★ {{ stats_avis.note_4 }} · 3★ {{ stats_avis.note_3 }}<br>
+                    2★ {{ stats_avis.note_2 }} · 1★ {{ stats_avis.note_1 }}
+                </p>
+            </div>
+        </section>
+
+        <!-- GRILLE PRINCIPALE : GAUCHE (INFOS + AJOUT) / DROITE (COMMANDES + CATALOGUE + AVIS) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+            <!-- COLONNE GAUCHE -->
+            <div class="lg:col-span-5 space-y-6">
+
+                <!-- Infos Boutique -->
+                <section class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
+                        <span class="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-sm">🏪</span>
+                        <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Infos Boutique & WhatsApp</h2>
                     </div>
 
-                    <div>
-                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Secteur d'activité</label>
-                        <select name="secteur" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all cursor-pointer">
-                            {% for code, label in secteurs %}
-                                <option value="{{ code }}" {% if profil.secteur == code %}selected{% endif %}>{{ label }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
+                    <form method="POST" class="space-y-4">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="maj_profil">
 
-                    <div>
-                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Numéro WhatsApp (avec indicatif pays)</label>
-                        <input type="text" name="whatsapp" value="{{ profil.whatsapp }}" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
-                    </div>
-
-                    <div>
-                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Conditions de livraison & horaires</label>
-                        <textarea name="infos_livraison" rows="3" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all">{{ profil.infos_livraison }}</textarea>
-                    </div>
-
-                    <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs py-3.5 rounded-2xl transition-all shadow-sm cursor-pointer">
-                        Enregistrer les modifications
-                    </button>
-                </form>
-            </section>
-
-            <!-- Section 2 : Ajouter un article -->
-            <section class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
-                    <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">📦</span>
-                    <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Ajouter un article au catalogue</h2>
-                </div>
-
-                <form method="POST" enctype="multipart/form-data" class="space-y-4">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="ajouter_produit">
-                    
-                    <div>
-                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Nom du modèle / article *</label>
-                        <input type="text" name="nom" placeholder="Ex: iPhone 13 Pro, Robe d'été, Sérum Vitamine C..." required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
-                    </div>
-                    
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Catégorie</label>
-                            <select name="categorie" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all cursor-pointer">
-                                {% for groupe, sous_categories in categories %}
-                                    <optgroup label="{{ groupe }}">
-                                        {% for code, nom_cat in sous_categories %}
-                                            <option value="{{ code }}">{{ nom_cat }}</option>
-                                        {% endfor %}
-                                    </optgroup>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Nom de la boutique</label>
+                            <input type="text" name="nom" value="{{ profil.nom }}" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Secteur d'activité</label>
+                            <select name="secteur" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all cursor-pointer">
+                                {% for code, label in secteurs %}
+                                    <option value="{{ code }}" {% if profil.secteur == code %}selected{% endif %}>{{ label }}</option>
                                 {% endfor %}
                             </select>
                         </div>
+
                         <div>
-                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Stock initial *</label>
-                            <input type="number" name="stock" value="1" min="0" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs text-center font-bold focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Numéro WhatsApp (avec indicatif pays)</label>
+                            <input type="text" name="whatsapp" value="{{ profil.whatsapp }}" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
                         </div>
-                    </div>
 
-                    <div>
-                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Prix de vente *</label>
-                        <input type="text" name="prix" placeholder="Ex: 25 000 FCFA" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
-                    </div>
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Conditions de livraison & horaires</label>
+                            <textarea name="infos_livraison" rows="3" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all">{{ profil.infos_livraison }}</textarea>
+                        </div>
 
-                    <div>
-                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Fiche technique & Description *</label>
-                        <textarea name="caracteristiques" rows="4" placeholder="Ex: Taille, couleur, capacité, état..." required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all"></textarea>
-                    </div>
+                        <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs py-3.5 rounded-2xl transition-all shadow-sm cursor-pointer">
+                            Enregistrer les modifications
+                        </button>
+                    </form>
+                </section>
 
-                    <div>
-                        <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Photo du produit (Optionnel)</label>
-                        <input type="file" name="image" accept="image/*" class="w-full text-xs text-slate-500">
-                    </div>
-
-                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs py-3.5 rounded-2xl transition-all shadow-md shadow-blue-500/20 cursor-pointer">
-                        + Publier dans le catalogue
-                    </button>
-                </form>
-            </section>
-        </div>
-
-        <!-- COLONNE DROITE : RÉSERVATIONS & CATALOGUE -->
-        <div class="lg:col-span-7 space-y-6">
-            
-            <!-- Section 1 : Réservations Clients -->
-            <section class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div class="flex items-center gap-3">
-                        <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">📋</span>
-                        <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Réservations Clients</h2>
-                    </div>
-                    <span class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ reservations.count }}</span>
-                </div>
-
-                {% if reservations %}
-                    <div class="space-y-3 max-h-[400px] overflow-y-auto pr-1">
-                        {% for r in reservations %}
-                            <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div class="space-y-1">
-                                    <div class="flex items-center gap-2">
-                                        <span class="text-xs font-black text-slate-900">#{{ r.id }}</span>
-                                        <span class="text-xs font-bold text-blue-600">{{ r.produit.nom }}</span>
-                                        <span class="text-[11px] font-semibold text-slate-500">({{ r.produit.prix }})</span>
-                                    </div>
-                                    <p class="text-[11px] text-slate-400 font-medium">Commandé le {{ r.date_reservation|date:"d/m/Y à H:i" }}</p>
-                                </div>
-                                <form method="POST">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="action" value="marquer_traitee">
-                                    <input type="hidden" name="reservation_id" value="{{ r.id }}">
-                                    <button type="submit" class="w-full sm:w-auto text-[11px] font-extrabold px-3.5 py-2 rounded-xl transition-all cursor-pointer {% if r.traitee %}bg-emerald-100 text-emerald-800 hover:bg-emerald-200{% else %}bg-slate-900 text-white hover:bg-slate-800{% endif %}">
-                                        {% if r.traitee %}Traité ✅{% else %}Marquer traité ⏳{% endif %}
-                                    </button>
-                                </form>
-                            </div>
-                        {% endfor %}
-                    </div>
-                {% else %}
-                    <div class="text-center py-8 text-slate-400 text-xs font-medium">
-                        Aucune réservation pour le moment.
-                    </div>
-                {% endif %}
-            </section>
-
-            <!-- Section 2 : Catalogue & Stock -->
-            <section class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                    <div class="flex items-center gap-3">
+                <!-- Ajouter un article -->
+                <section class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                    <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
                         <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">📦</span>
-                        <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Catalogue & Stock</h2>
+                        <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Ajouter un article au catalogue</h2>
                     </div>
-                    <span class="bg-blue-100 text-blue-800 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ produits.count }}</span>
-                </div>
 
-                {% if produits %}
-                    <div class="space-y-3 max-h-[500px] overflow-y-auto pr-1">
-                        {% for p in produits %}
-                            <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <div class="flex items-center gap-3.5">
-                                    <div class="w-14 h-14 rounded-2xl bg-slate-200 overflow-hidden flex-shrink-0 flex items-center justify-center border border-slate-300/50">
-                                        {% if p.image_base64 %}
-                                            <img src="{{ p.image_base64 }}" alt="{{ p.nom }}" class="w-full h-full object-cover">
-                                        {% else %}
-                                            <span class="text-xl">📱</span>
+                    <form method="POST" enctype="multipart/form-data" class="space-y-4">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="ajouter_produit">
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Nom du modèle / article *</label>
+                            <input type="text" name="nom" placeholder="Ex: iPhone 13 Pro, Robe d'été..." required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Catégorie</label>
+                                <select name="categorie" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all cursor-pointer">
+                                    {% for groupe, sous_categories in categories %}
+                                        <optgroup label="{{ groupe }}">
+                                            {% for code, nom_cat in sous_categories %}
+                                                <option value="{{ code }}">{{ nom_cat }}</option>
+                                            {% endfor %}
+                                        </optgroup>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Stock initial *</label>
+                                <input type="number" name="stock" value="1" min="0" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs text-center font-bold focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Prix de vente *</label>
+                            <input type="text" name="prix" placeholder="Ex: 25 000 FCFA" required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all">
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Fiche technique & Description *</label>
+                            <textarea name="caracteristiques" rows="4" placeholder="Ex: Taille, couleur, capacité, état..." required class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-xs focus:outline-none focus:border-blue-600 focus:bg-white transition-all"></textarea>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">Photo du produit (Optionnel)</label>
+                            <input type="file" name="image" accept="image/*" class="w-full text-xs text-slate-500">
+                        </div>
+
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs py-3.5 rounded-2xl transition-all shadow-md shadow-blue-500/20 cursor-pointer">
+                            + Publier dans le catalogue
+                        </button>
+                    </form>
+                </section>
+
+                <!-- Produits en stock sans avis -->
+                <section class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
+                    <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                        <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">💡</span>
+                        <h2 class="font-extrabold text-sm text-slate-900">À faire relancer (sans avis)</h2>
+                    </div>
+                    {% if produits_sans_avis %}
+                        <ul class="space-y-2">
+                            {% for prod in produits_sans_avis %}
+                                <li class="flex items-center justify-between text-xs bg-slate-50 px-3.5 py-2.5 rounded-2xl border border-slate-200/60">
+                                    <span class="font-bold text-slate-800 truncate">{{ prod.nom }}</span>
+                                    <span class="text-[11px] font-semibold text-slate-500 shrink-0 ml-2">Stock : {{ prod.stock }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="text-xs text-slate-400">Tous tes articles en stock ont déjà au moins un avis.</p>
+                    {% endif %}
+                </section>
+            </div>
+
+            <!-- COLONNE DROITE -->
+            <div class="lg:col-span-7 space-y-6">
+
+                <!-- Réservations Clients -->
+                <section class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">📋</span>
+                            <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Réservations Clients</h2>
+                        </div>
+                        <span class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ reservations.count }}</span>
+                    </div>
+
+                    {% if reservations %}
+                        <div class="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+                            {% for r in reservations %}
+                                <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div class="space-y-1">
+                                        <div class="flex items-center gap-2">
+                                            <span class="text-xs font-black text-slate-900">#{{ r.id }}</span>
+                                            <span class="text-xs font-bold text-blue-600">{{ r.produit.nom }}</span>
+                                            <span class="text-[11px] font-semibold text-slate-500">({{ r.produit.prix }})</span>
+                                        </div>
+                                        <p class="text-[11px] text-slate-400 font-medium">Commandé le {{ r.date_reservation|date:"d/m/Y à H:i" }}</p>
+                                    </div>
+                                    <form method="POST">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="marquer_traitee">
+                                        <input type="hidden" name="reservation_id" value="{{ r.id }}">
+                                        <button type="submit" class="w-full sm:w-auto text-[11px] font-extrabold px-3.5 py-2 rounded-xl transition-all cursor-pointer {% if r.traitee %}bg-emerald-100 text-emerald-800 hover:bg-emerald-200{% else %}bg-slate-900 text-white hover:bg-slate-800{% endif %}">
+                                            {% if r.traitee %}Traité ✅{% else %}Marquer traité ⏳{% endif %}
+                                        </button>
+                                    </form>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-8 text-slate-400 text-xs font-medium">
+                            Aucune réservation pour le moment.
+                        </div>
+                    {% endif %}
+                </section>
+
+                <!-- Catalogue & Stock (Grille 2 colonnes pour meilleure vue d'ensemble) -->
+                <section class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">📦</span>
+                            <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Catalogue & Stock</h2>
+                        </div>
+                        <span class="bg-blue-100 text-blue-800 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ produits.count }}</span>
+                    </div>
+
+                    {% if produits %}
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 max-h-[560px] overflow-y-auto pr-1">
+                            {% for p in produits %}
+                                <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 flex flex-col justify-between gap-3.5">
+                                    <div class="flex items-start gap-3">
+                                        <div class="w-14 h-14 rounded-2xl bg-slate-200 overflow-hidden flex-shrink-0 flex items-center justify-center border border-slate-300/50">
+                                            {% if p.image_base64 %}
+                                                <img src="{{ p.image_base64 }}" alt="{{ p.nom }}" class="w-full h-full object-cover">
+                                            {% else %}
+                                                <span class="text-xl">📱</span>
+                                            {% endif %}
+                                        </div>
+                                        <div class="min-w-0">
+                                            <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md mb-1">{{ p.get_categorie_display }}</span>
+                                            <h3 class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">{{ p.nom }}</h3>
+                                            <p class="text-xs font-bold text-slate-700">{{ p.prix }}</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex items-end justify-between gap-2 pt-2 border-t border-slate-200/60">
+                                        <form method="POST" class="flex items-end gap-1.5 flex-1">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="maj_stock">
+                                            <input type="hidden" name="produit_id" value="{{ p.id }}">
+                                            <div class="flex flex-col">
+                                                <span class="text-[9px] font-extrabold text-slate-400 uppercase mb-0.5">Stock</span>
+                                                <input type="number" name="nouveau_stock" value="{{ p.stock }}" min="0" class="w-16 bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-xs text-center font-bold focus:outline-none focus:border-blue-600">
+                                            </div>
+                                            <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold px-3 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap">
+                                                Mettre à jour
+                                            </button>
+                                        </form>
+
+                                        <form method="POST" onsubmit="return confirm('Voulez-vous vraiment supprimer cet article ?');">
+                                            {% csrf_token %}
+                                            <input type="hidden" name="action" value="supprimer_produit">
+                                            <input type="hidden" name="produit_id" value="{{ p.id }}">
+                                            <button type="submit" class="bg-rose-50 hover:bg-rose-100 text-rose-600 p-2 rounded-xl transition-all cursor-pointer" title="Supprimer">
+                                                🗑
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-8 text-slate-400 text-xs font-medium">
+                            Votre catalogue est vide. Ajoutez votre premier article ci-contre !
+                        </div>
+                    {% endif %}
+                </section>
+
+                <!-- Derniers avis clients & modération -->
+                <section class="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                        <div class="flex items-center gap-3">
+                            <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center text-sm">⭐</span>
+                            <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Derniers avis clients</h2>
+                        </div>
+                        <span class="bg-slate-100 text-slate-700 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ stats_avis.total }}</span>
+                    </div>
+
+                    {% if derniers_avis %}
+                        <div class="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+                            {% for avis in derniers_avis %}
+                                <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 flex items-start justify-between gap-3">
+                                    <div class="space-y-1 min-w-0">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="text-xs font-extrabold text-slate-900">{{ avis.produit.nom }}</span>
+                                            <span class="text-xs font-bold text-amber-500">⭐ {{ avis.note }}/5</span>
+                                            {% if avis.utilisateur %}
+                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Compte</span>
+                                            {% else %}
+                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Anonyme</span>
+                                            {% endif %}
+                                        </div>
+                                        {% if avis.commentaire %}
+                                            <p class="text-xs text-slate-600 break-words">{{ avis.commentaire }}</p>
                                         {% endif %}
                                     </div>
-                                    <div>
-                                        <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md mb-1">{{ p.get_categorie_display }}</span>
-                                        <h3 class="font-extrabold text-xs sm:text-sm text-slate-900">{{ p.nom }}</h3>
-                                        <p class="text-xs font-bold text-slate-700">{{ p.prix }}</p>
-                                    </div>
-                                </div>
-
-                                <div class="flex items-center gap-2.5 justify-end">
-                                    <!-- Formulaire Maj Stock -->
-                                    <form method="POST" class="flex items-center gap-1.5">
+                                    <form method="POST" onsubmit="return confirm('Supprimer cet avis ?');">
                                         {% csrf_token %}
-                                        <input type="hidden" name="action" value="maj_stock">
-                                        <input type="hidden" name="produit_id" value="{{ p.id }}">
-                                        <div class="flex flex-col">
-                                            <span class="text-[9px] font-extrabold text-slate-400 uppercase">Stock</span>
-                                            <input type="number" name="nouveau_stock" value="{{ p.stock }}" min="0" class="w-16 bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-xs text-center font-bold focus:outline-none focus:border-blue-600">
-                                        </div>
-                                        <button type="submit" class="self-end bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold px-3 py-2 rounded-xl transition-all cursor-pointer">
-                                            Mettre à jour
-                                        </button>
-                                    </form>
-
-                                    <!-- Formulaire Supprimer Produit -->
-                                    <form method="POST" onsubmit="return confirm('Voulez-vous vraiment supprimer cet article ?');">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="action" value="supprimer_produit">
-                                        <input type="hidden" name="produit_id" value="{{ p.id }}">
-                                        <button type="submit" class="self-end bg-rose-50 hover:bg-rose-100 text-rose-600 p-2 rounded-xl transition-all cursor-pointer" title="Supprimer">
-                                            🗑
+                                        <input type="hidden" name="action" value="supprimer_avis">
+                                        <input type="hidden" name="avis_id" value="{{ avis.id }}">
+                                        <button type="submit" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition-all cursor-pointer shrink-0">
+                                            Supprimer
                                         </button>
                                     </form>
                                 </div>
-                            </div>
-                        {% endfor %}
-                    </div>
-                {% else %}
-                    <div class="text-center py-8 text-slate-400 text-xs font-medium">
-                        Votre catalogue est vide. Ajoutez votre premier article ci-contre !
-                    </div>
-                {% endif %}
-            </section>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <div class="text-center py-6 text-slate-400 text-xs font-medium">
+                            Aucun avis client pour le moment.
+                        </div>
+                    {% endif %}
+                </section>
 
+            </div>
         </div>
-
     </main>
 </body>
 </html>

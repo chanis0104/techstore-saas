@@ -64,6 +64,28 @@ class ProfilBoutique(models.Model):
     def nombre_avis(self):
         return AvisProduit.objects.filter(produit__boutique=self).count()
 
+    @property
+    def rang_fondateur(self):
+        """Retourne le rang (1 à 10) si la boutique fait partie des 10 premières actives."""
+        if self.user.is_superuser or not self.user.is_active:
+            return None
+        ids_top_10 = list(
+            ProfilBoutique.objects.filter(
+                user__is_superuser=False,
+                user__is_active=True,
+            )
+            .order_by('id')
+            .values_list('pk', flat=True)[:10]
+        )
+        if self.pk in ids_top_10:
+            return ids_top_10.index(self.pk) + 1
+        return None
+
+    @property
+    def est_fondateur(self):
+        """True si la boutique fait partie des 10 premiers commerçants fondateurs."""
+        return self.rang_fondateur is not None
+
     def __str__(self):
         return f"{self.nom} ({self.get_secteur_display()})"
 
