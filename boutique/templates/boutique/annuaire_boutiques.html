@@ -73,9 +73,16 @@
                     <span class="inline-block text-[11px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2.5 py-0.5 rounded-full mb-3">
                         {{ boutique.get_secteur_display }}
                     </span>
-                    <h2 class="text-lg sm:text-xl font-bold text-white group-hover:text-blue-400 transition mb-2">
-                        {{ boutique.nom }}
-                    </h2>
+                    <div class="flex flex-wrap items-center gap-2 mb-2">
+                        <h2 class="text-lg sm:text-xl font-bold text-white group-hover:text-blue-400 transition">
+                            {{ boutique.nom }}
+                        </h2>
+                        {% if boutique.est_fondateur %}
+                        <span class="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            🏅 Fondateur certifié #{{ boutique.rang_fondateur }}
+                        </span>
+                        {% endif %}
+                    </div>
                     <p class="text-slate-400 text-xs sm:text-sm">
                         Visiter la vitrine, découvrir les articles et discuter avec l'assistant IA.
                     </p>
