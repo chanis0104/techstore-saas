@@ -27,11 +27,17 @@ class ProfilBoutique(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
     nom = models.CharField(max_length=150)
     secteur = models.CharField(max_length=50, choices=SECTEURS, default='TELECOM')
-    slug = models.SlugField(unique=True, blank=True)
+    slug = models.SlugField(max_length=60, unique=True, blank=True)
     whatsapp = models.CharField(max_length=30, blank=True)
     infos_livraison = models.TextField(blank=True)
     vues = models.PositiveIntegerField(default=0)
     date_creation = models.DateTimeField(auto_now_add=True)
+
+    # Intégration Page Facebook professionnelle (MVP 0 €)
+    facebook_page_id = models.CharField(max_length=120, blank=True, null=True)
+    facebook_page_name = models.CharField(max_length=200, blank=True)
+    facebook_page_token = models.TextField(blank=True, null=True)  # Chiffré via crypto_fb.py
+    auto_publier_fb = models.BooleanField(default=False)
 
     def whatsapp_clean(self):
         """Retourne uniquement les chiffres avec l'indicatif pays pour wa.me"""
@@ -42,15 +48,19 @@ class ProfilBoutique(models.Model):
             return f"237{chiffres}"
         return chiffres
 
+    def _generer_slug_unique(self):
+        base_slug = slugify(self.nom or "")[:40] or "boutique"
+        candidat = base_slug
+        counter = 1
+        while ProfilBoutique.objects.filter(slug=candidat).exclude(pk=self.pk).exists():
+            suffixe = f"-{counter}"
+            candidat = f"{base_slug[: 60 - len(suffixe)]}{suffixe}"
+            counter += 1
+        return candidat
+
     def save(self, *args, **kwargs):
         if not self.slug:
-            base_slug = slugify(self.nom)
-            slug = base_slug
-            counter = 1
-            while ProfilBoutique.objects.filter(slug=slug).exclude(pk=self.pk).exists():
-                slug = f"{base_slug}-{counter}"
-                counter += 1
-            self.slug = slug
+            self.slug = self._generer_slug_unique()
         super().save(*args, **kwargs)
 
     def moyenne_avis(self):
@@ -173,6 +183,45 @@ class Produit(models.Model):
 
     def __str__(self):
         return f"{self.nom} ({self.boutique.nom})"
+
+
+class TacheMarketing(models.Model):
+    TYPE_CHOICES = [
+        ('FACEBOOK', 'Publication Facebook'),
+        ('EMAIL', 'E-mail (brouillon / manuel)'),
+        ('ARTICLE', 'Article (brouillon)'),
+    ]
+    STATUT_CHOICES = [
+        ('PLANIFIE', 'Planifié'),
+        ('EN_COURS', 'En cours'),
+        ('TERMINE', 'Terminé'),
+        ('ECHEC', 'Échec'),
+    ]
+
+    boutique = models.ForeignKey(
+        ProfilBoutique,
+        on_delete=models.CASCADE,
+        related_name='taches_marketing',
+    )
+    type_tache = models.CharField(max_length=20, choices=TYPE_CHOICES, default='FACEBOOK')
+    titre = models.CharField(max_length=200)
+    contenu = models.TextField()
+    produit = models.ForeignKey(
+        Produit,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+    )
+    date_prevue = models.DateTimeField()
+    statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default='PLANIFIE')
+    erreur_log = models.TextField(blank=True, null=True)
+    cree_le = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['date_prevue']
+
+    def __str__(self):
+        return f"[{self.get_type_tache_display()}] {self.titre} ({self.get_statut_display()})"
 
 
 class Reservation(models.Model):

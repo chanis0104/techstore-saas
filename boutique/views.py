@@ -1,11 +1,13 @@
 import base64
 import io
 import json
-import re
-import time
+import secrets
+from urllib.parse import urlencode
+from urllib.request import urlopen
+
 from google import genai
 from google.genai import types
-from PIL import Image
+from PIL import Image, ImageOps
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
@@ -19,15 +21,31 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.http import require_POST
+
 from .forms import AvisProduitForm, InscriptionVendeurForm
-from .models import AvisProduit, CodeVerification, ProfilBoutique, Produit, Reservation
+from .models import AvisProduit, CodeVerification, ProfilBoutique, Produit, Reservation, TacheMarketing
+from .services_marketing import (
+    executer_tache_manuelle,
+    planifier_publication_produit,
+    planifier_tache_auto,
+)
 from .utils_otp import envoyer_otp_inscription
+from .crypto_fb import TokenEncryptionError, chiffrer_token_fb, dechiffrer_token_fb
+
+
+def _entier(valeur, defaut=0):
+    try:
+        return max(0, int(valeur))
+    except (TypeError, ValueError):
+        return defaut
 
 
 def alleger_image_b64(image_file):
-    """Compresse et redimensionne automatiquement l'image en JPEG léger pour économiser la RAM."""
+    """Compresse et redimensionne en JPEG léger ; retourne '' en cas d'échec."""
     try:
         img = Image.open(image_file)
+        img = ImageOps.exif_transpose(img)
         if img.mode in ("RGBA", "P"):
             img = img.convert("RGB")
         img.thumbnail((800, 800))
@@ -36,12 +54,7 @@ def alleger_image_b64(image_file):
         encoded = base64.b64encode(buffer.getvalue()).decode("utf-8")
         return f"data:image/jpeg;base64,{encoded}"
     except Exception:
-        try:
-            image_file.seek(0)
-            encoded = base64.b64encode(image_file.read()).decode("utf-8")
-            return f"data:{image_file.content_type};base64,{encoded}"
-        except Exception:
-            return ""
+        return ""
 
 
 def _get_client_ip(request):
@@ -50,6 +63,31 @@ def _get_client_ip(request):
     if forwarded:
         return forwarded.split(",")[0].strip()
     return request.META.get("REMOTE_ADDR") or "unknown"
+
+
+def _get_profil_vendeur(user):
+    profil, _ = ProfilBoutique.objects.get_or_create(
+        user=user,
+        defaults={"nom": f"Boutique de {user.username}", "whatsapp": ""},
+    )
+    return profil
+
+
+def _fb_app_id():
+    return (getattr(settings, "FACEBOOK_APP_ID", "") or "").strip()
+
+
+def _fb_app_secret():
+    return (getattr(settings, "FACEBOOK_APP_SECRET", "") or "").strip()
+
+
+def _fb_graph_version():
+    return (getattr(settings, "FACEBOOK_GRAPH_VERSION", "v27.0") or "v27.0").strip() or "v27.0"
+
+
+def _fb_fetch_json(url):
+    with urlopen(url, timeout=15) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 def accueil(request):
@@ -106,19 +144,19 @@ def inscription_vendeur(request):
                 whatsapp=whatsapp or "",
             )
 
+            otp_ok = True
             try:
                 envoyer_otp_inscription(user, user.email)
             except Exception:
+                otp_ok = False
                 messages.warning(
                     request,
                     "Compte créé, mais l'envoi de l'e-mail a échoué. Cliquez sur Renvoyer le code.",
                 )
 
             request.session["pending_otp_user_id"] = user.id
-            messages.info(
-                request,
-                f"Un code à 6 chiffres a été envoyé à {user.email}.",
-            )
+            if otp_ok:
+                messages.info(request, f"Un code à 6 chiffres a été envoyé à {user.email}.")
             return redirect("verifier_code")
     else:
         form = InscriptionVendeurForm()
@@ -205,31 +243,37 @@ def verifier_code(request):
 
 
 def connexion_vendeur(request):
-    """Gère la connexion des marchands existants avec affichage des erreurs dans le terminal."""
+    """Gère la connexion des marchands existants en vérifiant le mot de passe avant l'OTP."""
     if request.user.is_authenticated:
         return redirect("vendeur")
 
     if request.method == "POST":
         username_saisi = request.POST.get("username", "").strip()
+        password_saisi = request.POST.get("password", "")
         user_inactif = User.objects.filter(
             username__iexact=username_saisi,
             is_active=False,
         ).first()
-        if user_inactif:
-            request.session["pending_otp_user_id"] = user_inactif.id
-            messages.warning(
-                request,
-                "Votre compte n'est pas encore vérifié. Saisissez le code reçu par e-mail.",
-            )
-            return redirect("verifier_code")
+        if user_inactif and user_inactif.check_password(password_saisi):
+            a_otp_en_cours = CodeVerification.objects.filter(
+                utilisateur=user_inactif,
+                utilise=False,
+            ).exists()
+            if a_otp_en_cours:
+                request.session["pending_otp_user_id"] = user_inactif.id
+                messages.warning(
+                    request,
+                    "Votre compte n'est pas encore vérifié. Saisissez le code reçu par e-mail.",
+                )
+                return redirect("verifier_code")
+            messages.error(request, "Ce compte est désactivé. Contactez le support.")
+            return redirect("connexion")
 
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
             user = form.get_user()
             login(request, user)
             return redirect("vendeur")
-        else:
-            print(f"[DEBUG CONNEXION] Échec de connexion. Erreurs : {form.errors}")
     else:
         form = AuthenticationForm()
 
@@ -245,10 +289,7 @@ def deconnexion_vendeur(request):
 @login_required(login_url="connexion")
 def tableau_bord_vendeur(request):
     """Tableau de bord sécurisé du marchand pour gérer sa boutique, ses produits, ses commandes et ses stats."""
-    profil, _ = ProfilBoutique.objects.get_or_create(
-        user=request.user,
-        defaults={"nom": f"Boutique de {request.user.username}", "whatsapp": ""}
-    )
+    profil = _get_profil_vendeur(request.user)
 
     if request.method == "POST":
         action = request.POST.get("action")
@@ -264,24 +305,35 @@ def tableau_bord_vendeur(request):
 
         elif action == "ajouter_produit":
             img_b64 = ""
-            if request.FILES.get("image"):
-                img_b64 = alleger_image_b64(request.FILES["image"])
+            image_upload = request.FILES.get("image")
+            if image_upload:
+                img_b64 = alleger_image_b64(image_upload)
 
-            Produit.objects.create(
+            produit = Produit.objects.create(
                 boutique=profil,
                 nom=request.POST.get("nom"),
                 categorie=request.POST.get("categorie", "SMART_PHONE"),
                 prix=request.POST.get("prix"),
-                stock=int(request.POST.get("stock", 1)),
+                stock=_entier(request.POST.get("stock"), 1),
                 caracteristiques=request.POST.get("caracteristiques", ""),
-                image_base64=img_b64
+                image_base64=img_b64,
             )
-            messages.success(request, "Article ajouté au catalogue.")
+            if profil.auto_publier_fb:
+                planifier_publication_produit(produit)
+                messages.success(request, "Article ajouté et tâche Facebook planifiée automatiquement.")
+            else:
+                messages.success(request, "Article ajouté au catalogue.")
+
+            if image_upload and not img_b64:
+                messages.warning(
+                    request,
+                    "Article enregistré, mais la photo n'a pas pu être traitée.",
+                )
             return redirect("vendeur")
 
         elif action == "maj_stock":
             prod = get_object_or_404(Produit, id=request.POST.get("produit_id"), boutique=profil)
-            prod.stock = max(0, int(request.POST.get("nouveau_stock", 0)))
+            prod.stock = _entier(request.POST.get("nouveau_stock"), prod.stock)
             prod.save()
             messages.success(request, f"Stock mis à jour pour {prod.nom}.")
             return redirect("vendeur")
@@ -308,6 +360,12 @@ def tableau_bord_vendeur(request):
 
     produits = profil.produits.all().order_by("-date_ajout")
     reservations = Reservation.objects.filter(produit__boutique=profil).order_by("-date_reservation")
+
+    taches_marketing = (
+        TacheMarketing.objects.select_related("produit")
+        .filter(boutique=profil)
+        .order_by("-date_prevue", "-id")[:15]
+    )
 
     avis_qs = AvisProduit.objects.filter(produit__boutique=profil)
     stats_avis = avis_qs.aggregate(
@@ -352,10 +410,20 @@ def tableau_bord_vendeur(request):
     paginator_avis = Paginator(avis_filtre_qs, 5)
     page_avis = paginator_avis.get_page(request.GET.get("page_avis"))
 
+    fb_pages_candidates = [
+        {"id": p.get("id"), "name": p.get("name")}
+        for p in request.session.get("fb_oauth_pages", [])
+        if p.get("id")
+    ]
+    fb_oauth_actif = bool(_fb_app_id())
+
     return render(request, "boutique/vendeur.html", {
         "profil": profil,
+        "boutique": profil,
         "produits": produits,
+        "produits_vendeur": produits[:30],
         "reservations": reservations,
+        "taches_marketing": taches_marketing,
         "secteurs": ProfilBoutique.SECTEURS,
         "categories": Produit.CATEGORIES,
         "stats_avis": stats_avis,
@@ -364,7 +432,234 @@ def tableau_bord_vendeur(request):
         "produits_sans_avis": produits_sans_avis,
         "page_avis": page_avis,
         "filtre_avis": filtre_avis,
+        "fb_pages_candidates": fb_pages_candidates,
+        "fb_oauth_actif": fb_oauth_actif,
     })
+
+
+@login_required(login_url="connexion")
+def vendeur_fb_oauth_start(request):
+    """Lance la connexion OAuth Meta pour relier une Page Facebook en 1 clic."""
+    app_id = _fb_app_id()
+    if not app_id:
+        messages.warning(
+            request,
+            "La connexion Facebook en 1 clic n'est pas encore activée. Utilisez la zone support ci-dessous.",
+        )
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+    state = secrets.token_urlsafe(24)
+    request.session["fb_oauth_state"] = state
+    redirect_uri = request.build_absolute_uri(reverse("vendeur_fb_oauth_callback"))
+
+    query = urlencode({
+        "client_id": app_id,
+        "redirect_uri": redirect_uri,
+        "state": state,
+        "scope": "pages_show_list,pages_manage_posts,pages_read_engagement",
+        "response_type": "code",
+    })
+    return redirect(f"https://www.facebook.com/{_fb_graph_version()}/dialog/oauth?{query}")
+
+
+@login_required(login_url="connexion")
+def vendeur_fb_oauth_callback(request):
+    """Récupère les Pages Facebook du commerçant après autorisation OAuth."""
+    profil = _get_profil_vendeur(request.user)
+    expected_state = request.session.pop("fb_oauth_state", None)
+    state = request.GET.get("state")
+
+    if request.GET.get("error"):
+        messages.warning(request, "Connexion Facebook annulée.")
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+    if not expected_state or state != expected_state:
+        messages.error(request, "Session de connexion Facebook expirée. Réessayez.")
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+    code = (request.GET.get("code") or "").strip()
+    app_id = _fb_app_id()
+    app_secret = _fb_app_secret()
+    if not code or not app_id or not app_secret:
+        messages.error(request, "Configuration Meta incomplète côté serveur.")
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+    redirect_uri = request.build_absolute_uri(reverse("vendeur_fb_oauth_callback"))
+    version = _fb_graph_version()
+
+    try:
+        token_url = (
+            f"https://graph.facebook.com/{version}/oauth/access_token?"
+            + urlencode({
+                "client_id": app_id,
+                "client_secret": app_secret,
+                "redirect_uri": redirect_uri,
+                "code": code,
+            })
+        )
+        token_data = _fb_fetch_json(token_url)
+        user_token = token_data.get("access_token")
+        if not user_token:
+            raise ValueError("Jeton utilisateur absent.")
+
+        accounts_url = (
+            f"https://graph.facebook.com/{version}/me/accounts?"
+            + urlencode({"access_token": user_token, "fields": "id,name,access_token"})
+        )
+        accounts_data = _fb_fetch_json(accounts_url)
+        pages = [
+            {
+                "id": str(pg.get("id", "")).strip(),
+                "name": (pg.get("name") or "Page Facebook").strip(),
+                "token_chiffre": chiffrer_token_fb((pg.get("access_token") or "").strip()),
+            }
+            for pg in accounts_data.get("data", [])
+            if pg.get("id") and pg.get("access_token")
+        ]
+    except TokenEncryptionError as exc:
+        messages.error(request, str(exc))
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+    except Exception:
+        messages.error(request, "Impossible de récupérer vos Pages Facebook pour le moment.")
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+    if not pages:
+        messages.warning(request, "Aucune Page Facebook administrée n'a été trouvée sur ce compte.")
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+    if len(pages) == 1:
+        page = pages[0]
+        profil.facebook_page_id = page["id"]
+        if hasattr(profil, "facebook_page_name"):
+            profil.facebook_page_name = page["name"]
+        profil.facebook_page_token = page["token_chiffre"]
+        fields = ["facebook_page_id", "facebook_page_token"]
+        if hasattr(profil, "facebook_page_name"):
+            fields.append("facebook_page_name")
+        profil.save(update_fields=fields)
+
+        messages.success(request, f"Page « {page['name']} » reliée à votre boutique.")
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+    request.session["fb_oauth_pages"] = pages
+    messages.info(request, "Choisissez la Page Facebook à relier à votre boutique.")
+    return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+
+@login_required(login_url="connexion")
+@require_POST
+def vendeur_fb_oauth_select_page(request):
+    """Enregistre la Page choisie par le commerçant après OAuth."""
+    profil = _get_profil_vendeur(request.user)
+    page_id = (request.POST.get("page_id") or "").strip()
+    pages = request.session.get("fb_oauth_pages") or []
+    choisie = next((p for p in pages if str(p.get("id")) == page_id), None)
+
+    token_chiffre = (choisie or {}).get("token_chiffre") or ""
+    if not choisie or not token_chiffre:
+        messages.error(request, "Sélection invalide. Relancez la connexion Facebook.")
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+    try:
+        dechiffrer_token_fb(token_chiffre)
+    except TokenEncryptionError as exc:
+        messages.error(request, str(exc))
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+    profil.facebook_page_id = choisie["id"]
+    if hasattr(profil, "facebook_page_name"):
+        profil.facebook_page_name = choisie.get("name") or "Page Facebook"
+    profil.facebook_page_token = token_chiffre
+    fields = ["facebook_page_id", "facebook_page_token"]
+    if hasattr(profil, "facebook_page_name"):
+        fields.append("facebook_page_name")
+    profil.save(update_fields=fields)
+
+    request.session.pop("fb_oauth_pages", None)
+    messages.success(request, f"Page « {choisie.get('name', 'Page Facebook')} » reliée à votre boutique.")
+    return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+
+@login_required(login_url="connexion")
+@require_POST
+def vendeur_fb_deconnecter(request):
+    """Déconnecte la Page Facebook et supprime le jeton chiffré."""
+    profil = _get_profil_vendeur(request.user)
+    profil.facebook_page_id = None
+    profil.facebook_page_token = None
+    fields = ["facebook_page_id", "facebook_page_token"]
+    if hasattr(profil, "facebook_page_name"):
+        profil.facebook_page_name = ""
+        fields.append("facebook_page_name")
+    profil.save(update_fields=fields)
+    request.session.pop("fb_oauth_pages", None)
+    messages.success(request, "Page Facebook déconnectée.")
+    return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+
+@login_required(login_url="connexion")
+@require_POST
+def vendeur_toggle_auto_fb(request):
+    profil = _get_profil_vendeur(request.user)
+    profil.auto_publier_fb = not bool(profil.auto_publier_fb)
+    profil.save(update_fields=["auto_publier_fb"])
+    etat = "activée" if profil.auto_publier_fb else "désactivée"
+    messages.success(request, f"Publication automatique Facebook {etat}.")
+    return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+
+@login_required(login_url="connexion")
+@require_POST
+def vendeur_planifier_tache_auto(request):
+    profil = _get_profil_vendeur(request.user)
+    produit_id = (request.POST.get("produit_id") or "").strip()
+    titre_libre = (request.POST.get("titre") or "").strip()
+    contenu_libre = (request.POST.get("contenu") or "").strip()
+
+    if produit_id:
+        produit = get_object_or_404(Produit, pk=produit_id, boutique=profil)
+        tache = planifier_publication_produit(produit)
+        messages.success(
+            request,
+            f"Tâche auto créée pour « {produit.nom} » (#{tache.pk}).",
+        )
+    else:
+        if not contenu_libre:
+            messages.error(request, "Choisis un produit ou saisis un texte court.")
+            return redirect(f"{reverse('vendeur')}#marketing-facebook")
+        tache = planifier_tache_auto(
+            profil,
+            titre=titre_libre or f"Promo {profil.nom}",
+            contenu=contenu_libre,
+        )
+        messages.success(request, f"Tâche auto créée (#{tache.pk}).")
+
+    return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+
+@login_required(login_url="connexion")
+@require_POST
+def vendeur_publier_tache_manuelle(request, tache_id: int):
+    profil = _get_profil_vendeur(request.user)
+    forcer = request.POST.get("forcer") == "1"
+
+    try:
+        resultat = executer_tache_manuelle(
+            tache_id,
+            boutique=profil,
+            forcer_publication=forcer,
+        )
+    except TacheMarketing.DoesNotExist:
+        messages.error(request, "Tâche introuvable sur ta boutique.")
+        return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+    if resultat.get("ok"):
+        messages.success(request, f"Tâche #{tache_id} traitée (statut : {resultat.get('statut')}).")
+    else:
+        err = resultat.get("erreur_log") or "Échec de publication."
+        messages.warning(request, f"Tâche #{tache_id} en échec : {err}")
+
+    return redirect(f"{reverse('vendeur')}#marketing-facebook")
 
 
 def _est_bot(request):
@@ -431,6 +726,11 @@ def catalogue_boutique(request, boutique_slug):
 def ajouter_avis_produit(request, produit_id):
     """Permet à un client (connecté ou anonyme) d'ajouter ou modifier son avis sur un produit."""
     produit = get_object_or_404(Produit, pk=produit_id)
+
+    if request.user.is_authenticated and produit.boutique.user_id == request.user.id:
+        messages.warning(request, "Vous ne pouvez pas noter vos propres produits.")
+        return redirect("catalogue", boutique_slug=produit.boutique.slug)
+
     avis_existant = None
 
     if request.user.is_authenticated:
@@ -541,20 +841,32 @@ def assistant_ia_vue(request):
 
     cache.set(cache_key, requetes_recentes + 1, timeout=60)
 
-    API_KEY = getattr(settings, "GEMINI_API_KEY", "").strip()
-    if not API_KEY:
-        return JsonResponse({"reponse": "Clé API Gemini non configurée dans settings.py."})
-
     profil = ProfilBoutique.objects.filter(slug=boutique_slug).first() or ProfilBoutique.objects.first()
     nom_boutique = profil.nom if profil else "notre boutique"
     secteur_boutique = profil.get_secteur_display() if profil else "Commerce général"
     slug_actuel = profil.slug if profil else "default"
 
+    global_key = "rate_limit_ai_global"
+    boutique_key = f"rate_limit_ai_boutique_{slug_actuel}"
+    req_global = cache.get(global_key, 0)
+    req_boutique = cache.get(boutique_key, 0)
+    if req_global >= 120 or req_boutique >= 30:
+        return JsonResponse({
+            "reponse": "L'assistant est très sollicité en ce moment. Réessayez dans une minute."
+        }, status=429)
+
+    cache.set(global_key, req_global + 1, timeout=60)
+    cache.set(boutique_key, req_boutique + 1, timeout=60)
+
+    API_KEY = getattr(settings, "GEMINI_API_KEY", "").strip()
+    if not API_KEY:
+        return JsonResponse({"reponse": "Clé API Gemini non configurée dans settings.py."})
+
     liste_produits = ""
     if profil:
         produits_dispo = profil.produits.filter(stock__gt=0)
         if produits_dispo.exists():
-            lignes = [f"- {p.nom} ({p.get_categorie_display()}) : {p.prix} FCFA | {p.caracteristiques}" for p in produits_dispo]
+            lignes = [f"- {p.nom} ({p.get_categorie_display()}) : {p.prix} | {p.caracteristiques}" for p in produits_dispo]
             liste_produits = "\n".join(lignes)
         else:
             liste_produits = "Aucun produit en stock pour le moment."
@@ -585,3 +897,34 @@ def assistant_ia_vue(request):
         return JsonResponse({"reponse": resultat})
 
     return JsonResponse({"reponse": "Désolé, je rencontre un petit souci de connexion. Pouvez-vous répéter ?"})
+
+
+def politique_confidentialite(request):
+    return render(request, "boutique/politique_confidentialite.html")
+
+
+@login_required(login_url="connexion")
+@require_POST
+def vendeur_config_fb(request):
+    profil = _get_profil_vendeur(request.user)
+    page_id = (request.POST.get("facebook_page_id") or "").strip()
+    token_saisi = (request.POST.get("facebook_page_token") or "").strip()
+    effacer_token = request.POST.get("effacer_token") == "1"
+
+    profil.facebook_page_id = page_id or None
+    update_fields = ["facebook_page_id"]
+
+    if effacer_token:
+        profil.facebook_page_token = None
+        update_fields.append("facebook_page_token")
+    elif token_saisi:
+        try:
+            profil.facebook_page_token = chiffrer_token_fb(token_saisi)
+        except TokenEncryptionError as exc:
+            messages.error(request, str(exc))
+            return redirect(f"{reverse('vendeur')}#marketing-facebook")
+        update_fields.append("facebook_page_token")
+
+    profil.save(update_fields=update_fields)
+    messages.success(request, "Configuration Facebook enregistrée (jeton chiffré).")
+    return redirect(f"{reverse('vendeur')}#marketing-facebook")

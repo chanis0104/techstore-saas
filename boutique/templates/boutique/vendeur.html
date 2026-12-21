@@ -49,27 +49,20 @@
         </div>
     </header>
 
-    <!-- Message Django unique (anti-saturation) -->
+    <!-- Messages Django (tous affichés, erreurs en rouge) -->
     {% if messages %}
-        <div id="django-messages" class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5">
+        <div id="django-messages" class="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-5 space-y-2">
             {% for message in messages %}
-                {% if forloop.last %}
-                    <div class="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs font-bold border {% if message.tags == 'success' %}bg-emerald-50 text-emerald-800 border-emerald-200{% elif message.tags == 'warning' %}bg-amber-50 text-amber-800 border-amber-200{% else %}bg-blue-50 text-blue-800 border-blue-200{% endif %}">
-                        <span>
-                            {{ message }}
-                            {% if forloop.counter > 1 %}
-                                <span class="ml-1.5 opacity-75 font-semibold">({{ forloop.counter }} notifications)</span>
-                            {% endif %}
-                        </span>
-                        <button type="button" onclick="document.getElementById('django-messages').remove()" class="text-current opacity-60 hover:opacity-100 px-1.5 text-base leading-none cursor-pointer" aria-label="Fermer">&times;</button>
-                    </div>
-                {% endif %}
+                <div class="flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs font-bold border {% if 'error' in message.tags or 'danger' in message.tags %}bg-rose-50 text-rose-800 border-rose-200{% elif 'success' in message.tags %}bg-emerald-50 text-emerald-800 border-emerald-200{% elif 'warning' in message.tags %}bg-amber-50 text-amber-800 border-amber-200{% else %}bg-blue-50 text-blue-800 border-blue-200{% endif %}">
+                    <span>{{ message }}</span>
+                    <button type="button" onclick="this.parentElement.remove()" class="text-current opacity-60 hover:opacity-100 px-1.5 text-base leading-none cursor-pointer" aria-label="Fermer">&times;</button>
+                </div>
             {% endfor %}
         </div>
     {% endif %}
 
     <!-- Contenu Principal -->
-    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8 flex-grow">
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 flex-grow">
 
         <!-- BANDEAU STATISTIQUES AVIS & VUES -->
         <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -108,13 +101,28 @@
             </div>
         </section>
 
-        <!-- GRILLE PRINCIPALE -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+        <!-- BARRE D'ONGLETS -->
+        <nav aria-label="Sections de l'espace vendeur" class="bg-white p-2 rounded-3xl border border-slate-200/80 shadow-xs flex flex-wrap gap-1.5">
+            <button type="button" data-tab-btn="overview" class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer bg-slate-900 text-white">
+                🏪 Boutique & Ajout
+            </button>
+            <button type="button" data-tab-btn="catalogue" class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer text-slate-600 hover:bg-slate-100">
+                📦 Catalogue ({{ produits.count }})
+            </button>
+            <button type="button" data-tab-btn="commandes" class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer text-slate-600 hover:bg-slate-100">
+                📋 Commandes & Avis ({{ reservations.count }} · {{ page_avis.paginator.count }})
+            </button>
+            <button type="button" data-tab-btn="marketing" class="tab-btn px-4 py-2.5 rounded-2xl text-xs font-extrabold transition-all cursor-pointer text-slate-600 hover:bg-slate-100 flex items-center gap-2">
+                <span>📣 Marketing FB</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full {% if profil.auto_publier_fb %}bg-emerald-100 text-emerald-800{% else %}bg-slate-200 text-slate-700{% endif %}">
+                    {% if profil.auto_publier_fb %}AUTO{% else %}OFF{% endif %}
+                </span>
+            </button>
+        </nav>
 
-            <!-- COLONNE GAUCHE -->
-            <div class="lg:col-span-5 space-y-6">
-
-                <!-- Infos Boutique -->
+        <!-- ONGLET 1 : BOUTIQUE & AJOUT -->
+        <div data-tab-panel="overview" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+            <div class="lg:col-span-6 space-y-6">
                 <section class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
                     <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
                         <span class="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center text-sm">🏪</span>
@@ -155,7 +163,27 @@
                     </form>
                 </section>
 
-                <!-- Ajouter un article -->
+                <section class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
+                    <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+                        <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">💡</span>
+                        <h2 class="font-extrabold text-sm text-slate-900">À faire relancer (sans avis)</h2>
+                    </div>
+                    {% if produits_sans_avis %}
+                        <ul class="space-y-2">
+                            {% for prod in produits_sans_avis %}
+                                <li class="flex items-center justify-between text-xs bg-slate-50 px-3.5 py-2.5 rounded-2xl border border-slate-200/60">
+                                    <span class="font-bold text-slate-800 truncate">{{ prod.nom }}</span>
+                                    <span class="text-[11px] font-semibold text-slate-500 shrink-0 ml-2">Stock : {{ prod.stock }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% else %}
+                        <p class="text-xs text-slate-400">Tous tes articles en stock ont déjà au moins un avis.</p>
+                    {% endif %}
+                </section>
+            </div>
+
+            <div class="lg:col-span-6">
                 <section class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
                     <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
                         <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">📦</span>
@@ -210,217 +238,509 @@
                         </button>
                     </form>
                 </section>
-
-                <!-- Produits en stock sans avis -->
-                <section class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-3">
-                    <div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-                        <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">💡</span>
-                        <h2 class="font-extrabold text-sm text-slate-900">À faire relancer (sans avis)</h2>
-                    </div>
-                    {% if produits_sans_avis %}
-                        <ul class="space-y-2">
-                            {% for prod in produits_sans_avis %}
-                                <li class="flex items-center justify-between text-xs bg-slate-50 px-3.5 py-2.5 rounded-2xl border border-slate-200/60">
-                                    <span class="font-bold text-slate-800 truncate">{{ prod.nom }}</span>
-                                    <span class="text-[11px] font-semibold text-slate-500 shrink-0 ml-2">Stock : {{ prod.stock }}</span>
-                                </li>
-                            {% endfor %}
-                        </ul>
-                    {% else %}
-                        <p class="text-xs text-slate-400">Tous tes articles en stock ont déjà au moins un avis.</p>
-                    {% endif %}
-                </section>
-            </div>
-
-            <!-- COLONNE DROITE -->
-            <div class="lg:col-span-7 space-y-6">
-
-                <!-- Réservations Clients -->
-                <section class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <div class="flex items-center gap-3">
-                            <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">📋</span>
-                            <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Réservations Clients</h2>
-                        </div>
-                        <span class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ reservations.count }}</span>
-                    </div>
-
-                    {% if reservations %}
-                        <div class="space-y-3 max-h-[360px] overflow-y-auto pr-1">
-                            {% for r in reservations %}
-                                <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div class="space-y-1">
-                                        <div class="flex items-center gap-2">
-                                            <span class="text-xs font-black text-slate-900">#{{ r.id }}</span>
-                                            <span class="text-xs font-bold text-blue-600">{{ r.produit.nom }}</span>
-                                            <span class="text-[11px] font-semibold text-slate-500">({{ r.produit.prix }})</span>
-                                        </div>
-                                        <p class="text-[11px] text-slate-400 font-medium">Commandé le {{ r.date_reservation|date:"d/m/Y à H:i" }}</p>
-                                    </div>
-                                    <form method="POST">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="action" value="marquer_traitee">
-                                        <input type="hidden" name="reservation_id" value="{{ r.id }}">
-                                        <button type="submit" class="w-full sm:w-auto text-[11px] font-extrabold px-3.5 py-2 rounded-xl transition-all cursor-pointer {% if r.traitee %}bg-emerald-100 text-emerald-800 hover:bg-emerald-200{% else %}bg-slate-900 text-white hover:bg-slate-800{% endif %}">
-                                            {% if r.traitee %}Traité ✅{% else %}Marquer traité ⏳{% endif %}
-                                        </button>
-                                    </form>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <div class="text-center py-8 text-slate-400 text-xs font-medium">
-                            Aucune réservation pour le moment.
-                        </div>
-                    {% endif %}
-                </section>
-
-                <!-- Catalogue & Stock (Grille 2 colonnes) -->
-                <section class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                    <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-                        <div class="flex items-center gap-3">
-                            <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">📦</span>
-                            <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Catalogue & Stock</h2>
-                        </div>
-                        <span class="bg-blue-100 text-blue-800 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ produits.count }}</span>
-                    </div>
-
-                    {% if produits %}
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 max-h-[560px] overflow-y-auto pr-1">
-                            {% for p in produits %}
-                                <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 flex flex-col justify-between gap-3.5">
-                                    <div class="flex items-start gap-3">
-                                        <div class="w-14 h-14 rounded-2xl bg-slate-200 overflow-hidden flex-shrink-0 flex items-center justify-center border border-slate-300/50">
-                                            {% if p.image_base64 %}
-                                                <img src="{{ p.image_base64 }}" alt="{{ p.nom }}" class="w-full h-full object-cover">
-                                            {% else %}
-                                                <span class="text-xl">📱</span>
-                                            {% endif %}
-                                        </div>
-                                        <div class="min-w-0">
-                                            <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md mb-1">{{ p.get_categorie_display }}</span>
-                                            <h3 class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">{{ p.nom }}</h3>
-                                            <p class="text-xs font-bold text-slate-700">{{ p.prix }}</p>
-                                        </div>
-                                    </div>
-
-                                    <div class="flex items-end justify-between gap-2 pt-2 border-t border-slate-200/60">
-                                        <form method="POST" class="flex items-end gap-1.5 flex-1">
-                                            {% csrf_token %}
-                                            <input type="hidden" name="action" value="maj_stock">
-                                            <input type="hidden" name="produit_id" value="{{ p.id }}">
-                                            <div class="flex flex-col">
-                                                <span class="text-[9px] font-extrabold text-slate-400 uppercase mb-0.5">Stock</span>
-                                                <input type="number" name="nouveau_stock" value="{{ p.stock }}" min="0" class="w-16 bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-xs text-center font-bold focus:outline-none focus:border-blue-600">
-                                            </div>
-                                            <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold px-3 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap">
-                                                Mettre à jour
-                                            </button>
-                                        </form>
-
-                                        <form method="POST" onsubmit="return confirm('Voulez-vous vraiment supprimer cet article ?');">
-                                            {% csrf_token %}
-                                            <input type="hidden" name="action" value="supprimer_produit">
-                                            <input type="hidden" name="produit_id" value="{{ p.id }}">
-                                            <button type="submit" class="bg-rose-50 hover:bg-rose-100 text-rose-600 p-2 rounded-xl transition-all cursor-pointer" title="Supprimer">
-                                                🗑
-                                            </button>
-                                        </form>
-                                    </div>
-                                </div>
-                            {% endfor %}
-                        </div>
-                    {% else %}
-                        <div class="text-center py-8 text-slate-400 text-xs font-medium">
-                            Votre catalogue est vide. Ajoutez votre premier article ci-contre !
-                        </div>
-                    {% endif %}
-                </section>
-
-                <!-- Avis clients (paginés + filtrables) -->
-                <section id="section-avis" class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                        <div class="flex items-center gap-3">
-                            <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center text-sm">⭐</span>
-                            <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Avis clients</h2>
-                        </div>
-                        <span class="bg-slate-100 text-slate-700 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ page_avis.paginator.count }} affiché(s)</span>
-                    </div>
-
-                    <!-- Filtres rapides -->
-                    <div class="flex flex-wrap gap-2">
-                        <a href="?filtre_avis=tous#section-avis" class="text-[11px] font-bold px-3 py-1.5 rounded-xl border transition-all {% if filtre_avis == 'tous' %}bg-slate-900 text-white border-slate-900{% else %}bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100{% endif %}">
-                            Tous
-                        </a>
-                        <a href="?filtre_avis=comptes#section-avis" class="text-[11px] font-bold px-3 py-1.5 rounded-xl border transition-all {% if filtre_avis == 'comptes' %}bg-emerald-600 text-white border-emerald-600{% else %}bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100{% endif %}">
-                            Comptes
-                        </a>
-                        <a href="?filtre_avis=anonymes#section-avis" class="text-[11px] font-bold px-3 py-1.5 rounded-xl border transition-all {% if filtre_avis == 'anonymes' %}bg-slate-700 text-white border-slate-700{% else %}bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100{% endif %}">
-                            Anonymes
-                        </a>
-                        <a href="?filtre_avis=bas#section-avis" class="text-[11px] font-bold px-3 py-1.5 rounded-xl border transition-all {% if filtre_avis == 'bas' %}bg-rose-600 text-white border-rose-600{% else %}bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100{% endif %}">
-                            1★–2★
-                        </a>
-                    </div>
-
-                    {% if page_avis %}
-                        <div class="space-y-2.5">
-                            {% for avis in page_avis %}
-                                <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-3.5 flex items-start justify-between gap-3">
-                                    <div class="space-y-1 min-w-0">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span class="text-xs font-extrabold text-slate-900">{{ avis.produit.nom }}</span>
-                                            <span class="text-xs font-bold text-amber-500">⭐ {{ avis.note }}/5</span>
-                                            {% if avis.utilisateur %}
-                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Compte</span>
-                                            {% else %}
-                                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Anonyme</span>
-                                            {% endif %}
-                                        </div>
-                                        {% if avis.commentaire %}
-                                            <p class="text-xs text-slate-600 break-words">{{ avis.commentaire }}</p>
-                                        {% endif %}
-                                    </div>
-                                    <form method="POST" onsubmit="return confirm('Supprimer cet avis ?');">
-                                        {% csrf_token %}
-                                        <input type="hidden" name="action" value="supprimer_avis">
-                                        <input type="hidden" name="avis_id" value="{{ avis.id }}">
-                                        <input type="hidden" name="filtre_avis" value="{{ filtre_avis }}">
-                                        <input type="hidden" name="page_avis" value="{{ page_avis.number }}">
-                                        <button type="submit" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition-all cursor-pointer shrink-0">
-                                            Supprimer
-                                        </button>
-                                    </form>
-                                </div>
-                            {% endfor %}
-                        </div>
-
-                        {% if page_avis.has_other_pages %}
-                            <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs font-bold">
-                                {% if page_avis.has_previous %}
-                                    <a href="?filtre_avis={{ filtre_avis }}&page_avis={{ page_avis.previous_page_number }}#section-avis" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">← Précédent</a>
-                                {% else %}
-                                    <span class="px-3 py-1.5 rounded-xl bg-slate-50 text-slate-300">← Précédent</span>
-                                {% endif %}
-
-                                <span class="text-slate-500">Page {{ page_avis.number }} / {{ page_avis.paginator.num_pages }}</span>
-
-                                {% if page_avis.has_next %}
-                                    <a href="?filtre_avis={{ filtre_avis }}&page_avis={{ page_avis.next_page_number }}#section-avis" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Suivant →</a>
-                                {% else %}
-                                    <span class="px-3 py-1.5 rounded-xl bg-slate-50 text-slate-300">Suivant →</span>
-                                {% endif %}
-                            </div>
-                        {% endif %}
-                    {% else %}
-                        <div class="text-center py-6 text-slate-400 text-xs font-medium">
-                            Aucun avis pour ce filtre.
-                        </div>
-                    {% endif %}
-                </section>
-
             </div>
         </div>
+
+        <!-- ONGLET 2 : CATALOGUE & STOCK -->
+        <div data-tab-panel="catalogue" class="tab-panel hidden">
+            <section class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm">📦</span>
+                        <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Catalogue & Stock</h2>
+                    </div>
+                    <span class="bg-blue-100 text-blue-800 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ produits.count }}</span>
+                </div>
+
+                {% if produits %}
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                        {% for p in produits %}
+                            <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 flex flex-col justify-between gap-3.5">
+                                <div class="flex items-start gap-3">
+                                    <div class="w-14 h-14 rounded-2xl bg-slate-200 overflow-hidden flex-shrink-0 flex items-center justify-center border border-slate-300/50">
+                                        {% if p.image_base64 %}
+                                            <img src="{{ p.image_base64 }}" alt="{{ p.nom }}" class="w-full h-full object-cover">
+                                        {% else %}
+                                            <span class="text-xl">📱</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md mb-1">{{ p.get_categorie_display }}</span>
+                                        <h3 class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">{{ p.nom }}</h3>
+                                        <p class="text-xs font-bold text-slate-700">{{ p.prix }}</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-end justify-between gap-2 pt-2 border-t border-slate-200/60">
+                                    <form method="POST" class="flex items-end gap-1.5 flex-1">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="maj_stock">
+                                        <input type="hidden" name="produit_id" value="{{ p.id }}">
+                                        <div class="flex flex-col">
+                                            <span class="text-[9px] font-extrabold text-slate-400 uppercase mb-0.5">Stock</span>
+                                            <input type="number" name="nouveau_stock" value="{{ p.stock }}" min="0" class="w-16 bg-white border border-slate-200 rounded-xl px-2 py-1.5 text-xs text-center font-bold focus:outline-none focus:border-blue-600">
+                                        </div>
+                                        <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold px-3 py-2 rounded-xl transition-all cursor-pointer whitespace-nowrap">
+                                            Mettre à jour
+                                        </button>
+                                    </form>
+
+                                    <form method="POST" onsubmit="return confirm('Voulez-vous vraiment supprimer cet article ?');">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="supprimer_produit">
+                                        <input type="hidden" name="produit_id" value="{{ p.id }}">
+                                        <button type="submit" class="bg-rose-50 hover:bg-rose-100 text-rose-600 p-2 rounded-xl transition-all cursor-pointer" title="Supprimer">
+                                            🗑
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-8 text-slate-400 text-xs font-medium">
+                        Votre catalogue est vide. Ajoutez votre premier article dans l'onglet Boutique & Ajout !
+                    </div>
+                {% endif %}
+            </section>
+        </div>
+
+        <!-- ONGLET 3 : COMMANDES & AVIS -->
+        <div data-tab-panel="commandes" class="tab-panel hidden grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-start">
+            <section class="lg:col-span-6 bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-sm">📋</span>
+                        <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Réservations Clients</h2>
+                    </div>
+                    <span class="bg-amber-100 text-amber-800 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ reservations.count }}</span>
+                </div>
+
+                {% if reservations %}
+                    <div class="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+                        {% for r in reservations %}
+                            <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="space-y-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-xs font-black text-slate-900">#{{ r.id }}</span>
+                                        <span class="text-xs font-bold text-blue-600">{{ r.produit.nom }}</span>
+                                        <span class="text-[11px] font-semibold text-slate-500">({{ r.produit.prix }})</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 font-medium">Commandé le {{ r.date_reservation|date:"d/m/Y à H:i" }}</p>
+                                </div>
+                                <form method="POST">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="marquer_traitee">
+                                    <input type="hidden" name="reservation_id" value="{{ r.id }}">
+                                    <button type="submit" class="w-full sm:w-auto text-[11px] font-extrabold px-3.5 py-2 rounded-xl transition-all cursor-pointer {% if r.traitee %}bg-emerald-100 text-emerald-800 hover:bg-emerald-200{% else %}bg-slate-900 text-white hover:bg-slate-800{% endif %}">
+                                        {% if r.traitee %}Traité ✅{% else %}Marquer traité ⏳{% endif %}
+                                    </button>
+                                </form>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-8 text-slate-400 text-xs font-medium">
+                        Aucune réservation pour le moment.
+                    </div>
+                {% endif %}
+            </section>
+
+            <section id="section-avis" class="lg:col-span-6 bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-3">
+                        <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-500 flex items-center justify-center text-sm">⭐</span>
+                        <h2 class="font-extrabold text-sm sm:text-base text-slate-900">Avis clients</h2>
+                    </div>
+                    <span class="bg-slate-100 text-slate-700 text-[11px] font-extrabold px-2.5 py-1 rounded-full">{{ page_avis.paginator.count }} affiché(s)</span>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <a href="?filtre_avis=tous#section-avis" class="text-[11px] font-bold px-3 py-1.5 rounded-xl border transition-all {% if filtre_avis == 'tous' %}bg-slate-900 text-white border-slate-900{% else %}bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100{% endif %}">Tous</a>
+                    <a href="?filtre_avis=comptes#section-avis" class="text-[11px] font-bold px-3 py-1.5 rounded-xl border transition-all {% if filtre_avis == 'comptes' %}bg-emerald-600 text-white border-emerald-600{% else %}bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100{% endif %}">Comptes</a>
+                    <a href="?filtre_avis=anonymes#section-avis" class="text-[11px] font-bold px-3 py-1.5 rounded-xl border transition-all {% if filtre_avis == 'anonymes' %}bg-slate-700 text-white border-slate-700{% else %}bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100{% endif %}">Anonymes</a>
+                    <a href="?filtre_avis=bas#section-avis" class="text-[11px] font-bold px-3 py-1.5 rounded-xl border transition-all {% if filtre_avis == 'bas' %}bg-rose-600 text-white border-rose-600{% else %}bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100{% endif %}">1★–2★</a>
+                </div>
+
+                {% if page_avis %}
+                    <div class="space-y-2.5">
+                        {% for avis in page_avis %}
+                            <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-3.5 flex items-start justify-between gap-3">
+                                <div class="space-y-1 min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-xs font-extrabold text-slate-900">{{ avis.produit.nom }}</span>
+                                        <span class="text-xs font-bold text-amber-500">⭐ {{ avis.note }}/5</span>
+                                        {% if avis.utilisateur %}
+                                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Compte</span>
+                                        {% else %}
+                                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-700">Anonyme</span>
+                                        {% endif %}
+                                    </div>
+                                    {% if avis.commentaire %}
+                                        <p class="text-xs text-slate-600 break-words">{{ avis.commentaire }}</p>
+                                    {% endif %}
+                                </div>
+                                <form method="POST" onsubmit="return confirm('Supprimer cet avis ?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="supprimer_avis">
+                                    <input type="hidden" name="avis_id" value="{{ avis.id }}">
+                                    <input type="hidden" name="filtre_avis" value="{{ filtre_avis }}">
+                                    <input type="hidden" name="page_avis" value="{{ page_avis.number }}">
+                                    <button type="submit" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition-all cursor-pointer shrink-0">
+                                        Supprimer
+                                    </button>
+                                </form>
+                            </div>
+                        {% endfor %}
+                    </div>
+
+                    {% if page_avis.has_other_pages %}
+                        <div class="flex items-center justify-between pt-3 border-t border-slate-100 text-xs font-bold">
+                            {% if page_avis.has_previous %}
+                                <a href="?filtre_avis={{ filtre_avis }}&page_avis={{ page_avis.previous_page_number }}#section-avis" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">← Précédent</a>
+                            {% else %}
+                                <span class="px-3 py-1.5 rounded-xl bg-slate-50 text-slate-300">← Précédent</span>
+                            {% endif %}
+                            <span class="text-slate-500">Page {{ page_avis.number }} / {{ page_avis.paginator.num_pages }}</span>
+                            {% if page_avis.has_next %}
+                                <a href="?filtre_avis={{ filtre_avis }}&page_avis={{ page_avis.next_page_number }}#section-avis" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Suivant →</a>
+                            {% else %}
+                                <span class="px-3 py-1.5 rounded-xl bg-slate-50 text-slate-300">Suivant →</span>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="text-center py-6 text-slate-400 text-xs font-medium">
+                        Aucun avis pour ce filtre.
+                    </div>
+                {% endif %}
+            </section>
+        </div>
+
+        <!-- ONGLET 4 : MARKETING FACEBOOK (parcours guidé en 3 étapes + modale) -->
+        <div data-tab-panel="marketing" class="tab-panel hidden">
+            <section id="marketing-facebook" class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200/80 shadow-xs space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-sm shrink-0">📣</span>
+                        <div class="min-w-0">
+                            <h2 class="font-extrabold text-sm sm:text-base text-slate-900 truncate">Publier sur Facebook</h2>
+                            <p class="text-[11px] text-slate-500 font-medium truncate">
+                                {% if profil.facebook_page_id and profil.facebook_page_token %}
+                                    Page reliée : <span class="font-bold text-emerald-700">{{ profil.facebook_page_name|default:"Page Facebook" }}</span>
+                                {% else %}
+                                    Reliez votre Page en 1 clic pour partager vos arrivages automatiquement.
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+
+                    <form method="POST" action="{% url 'vendeur_toggle_auto_fb' %}">
+                        {% csrf_token %}
+                        {% if profil.auto_publier_fb %}
+                            <button type="submit" class="text-[11px] font-extrabold px-3.5 py-2 rounded-xl bg-emerald-100 text-emerald-800 hover:bg-emerald-200 transition-all cursor-pointer whitespace-nowrap">
+                                Publication auto : ACTIVÉE
+                            </button>
+                        {% else %}
+                            <button type="submit" class="text-[11px] font-extrabold px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-all cursor-pointer whitespace-nowrap">
+                                Publication auto : DÉSACTIVÉE
+                            </button>
+                        {% endif %}
+                    </form>
+                </div>
+
+                {% if not profil.facebook_page_id or not profil.facebook_page_token %}
+                    <div class="bg-blue-50/70 border border-blue-200/80 rounded-2xl p-4 sm:p-5 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="space-y-1">
+                                <h3 class="text-sm font-extrabold text-slate-900">Relier votre Page Facebook en 3 étapes</h3>
+                                <p class="text-xs text-slate-600">
+                                    Cliquez pour voir les étapes avant de lancer la connexion, sans rien copier.
+                                </p>
+                            </div>
+                            <button type="button" data-open-fb-guide class="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold px-5 py-3 rounded-xl transition-all shadow-sm whitespace-nowrap shrink-0 cursor-pointer">
+                                <span>Connecter ma Page Facebook</span>
+                                <span>→</span>
+                            </button>
+                        </div>
+
+                        <ol class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                            <li class="bg-white/90 border border-blue-100 rounded-xl p-3">
+                                <span class="font-black text-blue-600">1. Cliquez</span>
+                                <p class="text-slate-600 mt-0.5">Ouvrez la fenêtre Facebook et connectez votre compte.</p>
+                            </li>
+                            <li class="bg-white/90 border border-blue-100 rounded-xl p-3">
+                                <span class="font-black text-blue-600">2. Choisissez</span>
+                                <p class="text-slate-600 mt-0.5">Sélectionnez la Page de votre boutique dans la liste.</p>
+                            </li>
+                            <li class="bg-white/90 border border-blue-100 rounded-xl p-3">
+                                <span class="font-black text-blue-600">3. C'est prêt</span>
+                                <p class="text-slate-600 mt-0.5">La liaison est enregistrée et protégée automatiquement.</p>
+                            </li>
+                        </ol>
+                    </div>
+                {% else %}
+                    <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="space-y-0.5">
+                            <p class="text-xs font-extrabold text-emerald-950">
+                                ✅ Page connectée : {{ profil.facebook_page_name|default:"Page Facebook" }}
+                            </p>
+                            <p class="text-[11px] text-emerald-800">
+                                Connexion active et sécurisée. Vos nouveaux articles peuvent être publiés automatiquement.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" data-open-fb-guide class="text-[11px] font-extrabold px-3 py-2 rounded-xl bg-white border border-emerald-300 text-emerald-900 hover:bg-emerald-100 transition-all whitespace-nowrap cursor-pointer">
+                                Changer de Page
+                            </button>
+                            <form method="POST" action="{% url 'vendeur_fb_deconnecter' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="text-[11px] font-extrabold px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 transition-all cursor-pointer whitespace-nowrap">
+                                    Déconnecter
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if fb_pages_candidates %}
+                    <form method="POST" action="{% url 'vendeur_fb_oauth_select_page' %}" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+                        {% csrf_token %}
+                        <p class="text-xs font-extrabold text-amber-950">Étape 2/3 — Choisissez la Page à relier à {{ profil.nom }} :</p>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            {% for pg in fb_pages_candidates %}
+                                <label class="flex items-center gap-2.5 bg-white border border-amber-200 rounded-xl p-3 cursor-pointer hover:border-blue-500">
+                                    <input type="radio" name="page_id" value="{{ pg.id }}" {% if forloop.first %}checked{% endif %} class="text-blue-600">
+                                    <span class="text-xs font-bold text-slate-900 truncate">{{ pg.name }}</span>
+                                </label>
+                            {% endfor %}
+                        </div>
+                        <button type="submit" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl transition-all cursor-pointer">
+                            Valider cette Page
+                        </button>
+                    </form>
+                {% endif %}
+
+                <details class="bg-slate-50 border border-slate-200/70 rounded-2xl p-3.5">
+                    <summary class="text-[11px] font-extrabold text-slate-500 cursor-pointer select-none">
+                        Support technique (réservé à l'équipe, pas pour le commerçant)
+                    </summary>
+                    <form method="POST" action="{% url 'vendeur_config_fb' %}" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end mt-3 pt-3 border-t border-slate-200/70">
+                        {% csrf_token %}
+                        <div class="sm:col-span-4">
+                            <label for="id_fb_page_id" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Identifiant Page (support)</label>
+                            <input type="text" name="facebook_page_id" id="id_fb_page_id" value="{{ profil.facebook_page_id|default:'' }}" placeholder="Ex: 102938475610293" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-600">
+                        </div>
+                        <div class="sm:col-span-5">
+                            <label for="id_fb_token" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+                                Clé d'accès Meta {% if profil.facebook_page_token %}(déjà enregistrée){% endif %}
+                            </label>
+                            <input type="password" name="facebook_page_token" id="id_fb_token" autocomplete="off" placeholder="Coller uniquement en test/support" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-600">
+                        </div>
+                        <div class="sm:col-span-3 flex gap-1.5">
+                            <button type="submit" class="flex-1 bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold py-2.5 px-3 rounded-xl transition-all cursor-pointer whitespace-nowrap">
+                                Enregistrer
+                            </button>
+                            {% if profil.facebook_page_token %}
+                                <button type="submit" name="effacer_token" value="1" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-extrabold py-2.5 px-2.5 rounded-xl transition-all cursor-pointer" title="Effacer">
+                                    ✕
+                                </button>
+                            {% endif %}
+                        </div>
+                    </form>
+                </details>
+
+                <form method="POST" action="{% url 'vendeur_planifier_tache_auto' %}" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-50 border border-slate-200/70 rounded-2xl p-3.5">
+                    {% csrf_token %}
+                    <div class="sm:col-span-4">
+                        <label for="id_produit_fb" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Depuis un produit</label>
+                        <select name="produit_id" id="id_produit_fb" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-600">
+                            <option value="">-- Texte libre --</option>
+                            {% for p in produits_vendeur %}
+                                <option value="{{ p.pk }}">{{ p.nom }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="sm:col-span-5">
+                        <label for="id_contenu_fb" class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">Ou texte rapide</label>
+                        <input type="text" name="contenu" id="id_contenu_fb" placeholder="Ex: Arrivage chez {{ profil.nom }}" class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-blue-600">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-extrabold py-2.5 px-3 rounded-xl transition-all cursor-pointer whitespace-nowrap">
+                            Planifier auto
+                        </button>
+                    </div>
+                </form>
+
+                {% if taches_marketing %}
+                    <div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                        {% for tache in taches_marketing %}
+                            <div class="bg-slate-50 border border-slate-200/70 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="min-w-0 space-y-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="text-[11px] font-black text-slate-400">#{{ tache.pk }}</span>
+                                        <span class="text-xs font-extrabold text-slate-900 truncate">{{ tache.titre }}</span>
+                                        <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full {% if tache.statut == 'TERMINE' %}bg-emerald-100 text-emerald-800{% elif tache.statut == 'ECHEC' %}bg-rose-100 text-rose-700{% elif tache.statut == 'EN_COURS' %}bg-amber-100 text-amber-800{% else %}bg-slate-200 text-slate-700{% endif %}">
+                                            {{ tache.get_statut_display }}
+                                        </span>
+                                    </div>
+                                    {% if tache.erreur_log %}
+                                        <p class="text-[11px] text-slate-500 truncate">{{ tache.erreur_log }}</p>
+                                    {% endif %}
+                                </div>
+
+                                <div class="shrink-0">
+                                    {% if tache.statut != "TERMINE" %}
+                                        <form method="POST" action="{% url 'vendeur_publier_tache_manuelle' tache.pk %}">
+                                            {% csrf_token %}
+                                            {% if not profil.auto_publier_fb %}
+                                                <input type="hidden" name="forcer" value="1">
+                                                <button type="submit" class="w-full sm:w-auto text-[11px] font-extrabold px-3 py-2 rounded-xl bg-amber-100 text-amber-900 hover:bg-amber-200 transition-all cursor-pointer whitespace-nowrap">
+                                                    Forcer publication
+                                                </button>
+                                            {% else %}
+                                                <button type="submit" class="w-full sm:w-auto text-[11px] font-extrabold px-3 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-all cursor-pointer whitespace-nowrap">
+                                                    Publier maintenant
+                                                </button>
+                                            {% endif %}
+                                        </form>
+                                    {% else %}
+                                        <span class="text-[11px] font-extrabold text-emerald-700">Publié ✅</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="text-center py-6 text-slate-400 text-xs font-medium">
+                        Aucune tâche marketing pour le moment.
+                    </div>
+                {% endif %}
+            </section>
+        </div>
     </main>
+
+    <!-- MODALE D'ÉTAPES FACEBOOK (s'ouvre au clic sans redirection immédiate) -->
+    <div id="modal-fb-etapes" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="modal-fb-titre">
+        <div class="bg-white border border-slate-200 rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-xl space-y-5">
+            <div class="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div>
+                    <h3 id="modal-fb-titre" class="text-base font-extrabold text-slate-900">Étapes pour relier votre Page Facebook</h3>
+                    <p class="text-xs text-slate-500 mt-0.5">Boutique : <span class="font-bold text-slate-700">{{ profil.nom }}</span></p>
+                </div>
+                <button type="button" id="btn-fermer-guide-fb" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-1.5 cursor-pointer" aria-label="Fermer">&times;</button>
+            </div>
+
+            <ol class="space-y-3 text-xs">
+                <li class="flex gap-3 bg-slate-50 border border-slate-200/70 rounded-2xl p-3.5">
+                    <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-black flex items-center justify-center shrink-0">1</span>
+                    <div>
+                        <p class="font-extrabold text-slate-900">Autorisez votre compte Facebook</p>
+                        <p class="text-slate-600 mt-0.5">Vous serez redirigé vers Facebook pour confirmer l'accès à vos Pages.</p>
+                    </div>
+                </li>
+                <li class="flex gap-3 bg-slate-50 border border-slate-200/70 rounded-2xl p-3.5">
+                    <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-black flex items-center justify-center shrink-0">2</span>
+                    <div>
+                        <p class="font-extrabold text-slate-900">Choisissez votre Page</p>
+                        <p class="text-slate-600 mt-0.5">De retour ici, sélectionnez la Page associée à votre boutique.</p>
+                    </div>
+                </li>
+                <li class="flex gap-3 bg-slate-50 border border-slate-200/70 rounded-2xl p-3.5">
+                    <span class="w-6 h-6 rounded-full bg-blue-600 text-white font-black flex items-center justify-center shrink-0">3</span>
+                    <div>
+                        <p class="font-extrabold text-slate-900">Publication prête</p>
+                        <p class="text-slate-600 mt-0.5">La liaison est enregistrée automatiquement et de manière chiffrée.</p>
+                    </div>
+                </li>
+            </ol>
+
+            {% if not fb_oauth_actif %}
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 text-xs text-amber-950 space-y-1">
+                    <p class="font-extrabold">Connexion automatique en attente d'activation</p>
+                    <p class="text-[11px] text-amber-900">
+                        L'identifiant d'application Facebook n'est pas encore configuré sur ce serveur. Pour tester dès maintenant, fermez cette fenêtre et utilisez la zone <strong>Support technique</strong> repliée.
+                    </p>
+                </div>
+            {% endif %}
+
+            <div class="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-2">
+                <button type="button" id="btn-annuler-guide-fb" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition-all cursor-pointer">
+                    Fermer
+                </button>
+                {% if fb_oauth_actif %}
+                    <a href="{% url 'vendeur_fb_oauth_start' %}" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition-all">
+                        <span>Continuer vers Facebook</span>
+                        <span>→</span>
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const btns = document.querySelectorAll("[data-tab-btn]");
+            const panels = document.querySelectorAll("[data-tab-panel]");
+
+            function activerOnglet(nom) {
+                btns.forEach((btn) => {
+                    const actif = btn.dataset.tabBtn === nom;
+                    btn.classList.toggle("bg-slate-900", actif);
+                    btn.classList.toggle("text-white", actif);
+                    btn.classList.toggle("text-slate-600", !actif);
+                    btn.classList.toggle("hover:bg-slate-100", !actif);
+                });
+                panels.forEach((panel) => {
+                    panel.classList.toggle("hidden", panel.dataset.tabPanel !== nom);
+                });
+                try {
+                    sessionStorage.setItem("vendeur_onglet_actif", nom);
+                } catch (e) {}
+            }
+
+            btns.forEach((btn) => {
+                btn.addEventListener("click", () => activerOnglet(btn.dataset.tabBtn));
+            });
+
+            const hash = window.location.hash;
+            let initial = "overview";
+            if (hash === "#marketing-facebook") {
+                initial = "marketing";
+            } else if (hash === "#section-avis") {
+                initial = "commandes";
+            } else {
+                try {
+                    const saved = sessionStorage.getItem("vendeur_onglet_actif");
+                    if (saved) initial = saved;
+                } catch (e) {}
+            }
+            activerOnglet(initial);
+
+            const modal = document.getElementById("modal-fb-etapes");
+            const openBtns = document.querySelectorAll("[data-open-fb-guide]");
+            const closeBtn = document.getElementById("btn-fermer-guide-fb");
+            const cancelBtn = document.getElementById("btn-annuler-guide-fb");
+
+            function ouvrirModal() {
+                if (modal) modal.classList.remove("hidden");
+            }
+            function fermerModal() {
+                if (modal) modal.classList.add("hidden");
+            }
+
+            openBtns.forEach((btn) => btn.addEventListener("click", ouvrirModal));
+            if (closeBtn) closeBtn.addEventListener("click", fermerModal);
+            if (cancelBtn) cancelBtn.addEventListener("click", fermerModal);
+            if (modal) {
+                modal.addEventListener("click", (e) => {
+                    if (e.target === modal) fermerModal();
+                });
+            }
+            document.addEventListener("keydown", (e) => {
+                if (e.key === "Escape") fermerModal();
+            });
+        })();
+    </script>
 </body>
 </html>

@@ -4,16 +4,17 @@ import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# 1. Sécurisé : Récupéré via l'environnement (avec valeur de secours pour le local)
-SECRET_KEY = os.environ.get(
-    "SECRET_KEY",
-    "django-insecure-e#dzck&2n8s(hk2bm33nk0_^8yb4_kll^iwlt9g=p-zfc#w3@6"
-)
-
-# 2. Sécurisé : Désactivé par défaut en production (False)
+# 1. Clé secrète : obligatoire en production ; repli local uniquement si DEBUG=True
 DEBUG = os.environ.get("DEBUG", "False") == "True"
 
-# 3. Sécurisé : Restreint à Render, localhost et 127.0.0.1
+SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = "dev-only-insecure-secret-key"
+    else:
+        raise RuntimeError("SECRET_KEY doit être définie dans l'environnement.")
+
+# 2. Hôtes autorisés
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get(
@@ -24,10 +25,18 @@ ALLOWED_HOSTS = [
 ]
 
 CSRF_TRUSTED_ORIGINS = [
-    "https://techstore.casa",
-    "https://www.techstore.casa",
-    "https://*.onrender.com",
+    origin.strip()
+    for origin in os.environ.get(
+        "CSRF_TRUSTED_ORIGINS",
+        "https://techstore.casa,https://www.techstore.casa,https://*.onrender.com",
+    ).split(",")
+    if origin.strip()
 ]
+
+# Proxy HTTPS (Render) & cookies sécurisés
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -69,6 +78,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
+# Base de données : PostgreSQL via DATABASE_URL sur Render, SQLite en secours local
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
@@ -77,35 +87,22 @@ DATABASES = {
 }
 
 AUTH_PASSWORD_VALIDATORS = [
-    {
-        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
-    },
+    {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
 LANGUAGE_CODE = "fr-fr"
-
-TIME_ZONE = "UTC"
-
+TIME_ZONE = "Africa/Douala"
 USE_I18N = True
-
 USE_TZ = True
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-STATICFILES_DIRS = [
-    BASE_DIR / "static",
-]
+STATICFILES_DIRS = [BASE_DIR / "static"]
 
-# Configuration e-mail : console en local, SMTP en production via variables d'environnement
+# E-mails : SMTP si EMAIL_HOST est défini, console sinon
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
 if EMAIL_HOST:
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
@@ -120,3 +117,9 @@ else:
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "noreply@techstore.casa")
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "")
+
+# Configuration Meta / Facebook (OAuth 1 clic + chiffrement des jetons)
+FACEBOOK_APP_ID = os.environ.get("FACEBOOK_APP_ID", "").strip()
+FACEBOOK_APP_SECRET = os.environ.get("FACEBOOK_APP_SECRET", "").strip()
+FACEBOOK_GRAPH_VERSION = os.environ.get("FACEBOOK_GRAPH_VERSION", "v27.0").strip() or "v27.0"
+FACEBOOK_TOKEN_ENCRYPTION_KEY = os.environ.get("FACEBOOK_TOKEN_ENCRYPTION_KEY", "").strip()
