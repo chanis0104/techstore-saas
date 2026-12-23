@@ -131,3 +131,17 @@ META_SHOP_BABY_PAGE_TOKEN = os.environ.get("META_SHOP_BABY_PAGE_TOKEN", "").stri
    # "| TOKEN_LOADED:", bool(META_SHOP_BABY_PAGE_TOKEN),
     #"| LEN:", len(META_SHOP_BABY_PAGE_TOKEN),
 #)
+
+try:
+    SHOP_BABY_BOUTIQUE_ID = int(os.environ.get("SHOP_BABY_BOUTIQUE_ID") or 0)
+except (TypeError, ValueError):
+    SHOP_BABY_BOUTIQUE_ID = 0
+
+SHOP_BABY_PAGE_ID = (
+    os.environ.get("SHOP_BABY_PAGE_ID") or "101022542717825"
+).strip()
+
+FACEBOOK_GRAPH_VERSION = (
+    os.environ.get("FACEBOOK_GRAPH_VERSION") or "v27.0"
+).strip()
+

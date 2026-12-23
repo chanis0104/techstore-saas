@@ -1,3 +1,4 @@
+from decimal import Decimal, InvalidOperation
 import logging
 from datetime import timedelta
 from typing import Any
@@ -26,6 +27,20 @@ STATUT_ECHEC = "ECHEC"
 
 class MarketingServiceError(Exception):
     """Erreur métier ou API lors d'une opération marketing."""
+
+
+def _formater_prix_fcfa(prix: Any) -> str:
+    if prix is None or prix == "":
+        return ""
+    texte = str(prix).strip()
+    if "FCFA" in texte.upper():
+        return texte
+    try:
+        montant = Decimal(texte.replace(" ", "").replace(",", "."))
+        entier = f"{int(montant):,}".replace(",", " ")
+        return f"{entier} FCFA"
+    except (InvalidOperation, ValueError):
+        return f"{texte} FCFA"
 
 
 def _valider_config_facebook(boutique: ProfilBoutique) -> tuple[str, str]:
@@ -78,20 +93,23 @@ def _publier_sur_facebook(boutique: ProfilBoutique, tache: TacheMarketing) -> st
     }
 
     try:
-        response = requests.post(endpoint, data=payload, timeout=FACEBOOK_TIMEOUT_SECONDS)
+        response = requests.post(
+            endpoint,
+            data=payload,
+            timeout=FACEBOOK_TIMEOUT_SECONDS,
+        )
         data = response.json() if response.content else {}
     except requests.RequestException as exc:
         raise MarketingServiceError(f"Erreur réseau Facebook : {exc}") from exc
     except ValueError as exc:
         raise MarketingServiceError("Réponse Facebook invalide (JSON).") from exc
 
-    if response.status_code >= 400 or "error" in data:
+    if response.status_code >= 400 or (isinstance(data, dict) and "error" in data):
         erreur = data.get("error", {}) if isinstance(data, dict) else {}
         msg = erreur.get("message") or f"HTTP {response.status_code}"
         raise MarketingServiceError(f"Échec Graph API Facebook : {msg}")
 
-    post_id = str(data.get("id") or "")
-    return post_id
+    return str(data.get("id") or "")
 
 
 def _executer_une_tache(
@@ -102,7 +120,7 @@ def _executer_une_tache(
 ) -> bool:
     with transaction.atomic():
         tache_verrouillee = (
-            TacheMarketing.objects.select_for_update()
+            TacheMarketing.objects.select_for_update(of=("self",))
             .select_related("boutique", "produit")
             .get(pk=tache.pk)
         )
@@ -162,10 +180,6 @@ def planifier_tache_auto(
     delai_minutes: int = 0,
     date_prevue=None,
 ) -> TacheMarketing:
-    """
-    Crée une tâche marketing en mode automatique par défaut.
-    Si aucune date n'est fournie, planifie immédiatement (ou après `delai_minutes`).
-    """
     maintenant = timezone.now()
     if date_prevue is not None:
         cible = date_prevue
@@ -189,9 +203,9 @@ def planifier_publication_produit(
     *,
     delai_minutes: int = 0,
 ) -> TacheMarketing:
-    """Génère une tâche auto à partir d'un produit (MVP 0 €, sans API payante)."""
     boutique = produit.boutique
-    prix_txt = f" — {produit.prix}" if getattr(produit, "prix", None) else ""
+    prix_formate = _formater_prix_fcfa(getattr(produit, "prix", None))
+    prix_txt = f" — {prix_formate}" if prix_formate else ""
     titre = f"Nouveau : {produit.nom}{prix_txt}"
     specs = (getattr(produit, "caracteristiques", "") or "").strip()
     contenu = specs or f"Découvrez {produit.nom} chez {boutique.nom} !"
@@ -207,10 +221,6 @@ def planifier_publication_produit(
 
 
 def executer_taches_dues(limite: int = 50) -> dict[str, int]:
-    """
-    Exécution automatique par lot (appelée par le cron / commande Django).
-    Traite les tâches PLANIFIE dont date_prevue <= maintenant.
-    """
     maintenant = timezone.now()
     taches = list(
         TacheMarketing.objects.select_related("boutique", "produit")
@@ -239,10 +249,6 @@ def executer_tache_manuelle(
     boutique: ProfilBoutique | None = None,
     forcer_publication: bool = False,
 ) -> dict[str, Any]:
-    """
-    Déclenchement manuel ciblé depuis l'espace vendeur (ou action admin).
-    Permet de publier immédiatement une tâche PLANIFIE ou ECHEC.
-    """
     qs = TacheMarketing.objects.select_related("boutique", "produit")
     if boutique is not None:
         qs = qs.filter(boutique=boutique)
