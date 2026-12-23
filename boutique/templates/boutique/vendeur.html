@@ -580,7 +580,7 @@
                                     <div class="flex flex-wrap items-center gap-2">
                                         <span class="text-[11px] font-black text-slate-400">#{{ tache.pk }}</span>
                                         <span class="text-xs font-extrabold text-slate-900 truncate">{{ tache.titre }}</span>
-                                        <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full {% if tache.statut == 'TERMINE' %}bg-emerald-100 text-emerald-800{% elif tache.statut == 'ECHEC' %}bg-rose-100 text-rose-700{% elif tache.statut == 'EN_COURS' %}bg-amber-100 text-amber-800{% else %}bg-slate-200 text-slate-700{% endif %}">
+                                        <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full {% if tache.statut == 'TERMINE' %}bg-emerald-100 text-emerald-800{% elif tache.statut == 'ECHEC' %}bg-rose-100 text-rose-700{% elif tache.statut == 'EN_COURS' %}bg-amber-100 text-amber-800{% elif tache.statut == 'EN_ATTENTE_VALIDATION' %}bg-blue-100 text-blue-800{% else %}bg-slate-200 text-slate-700{% endif %}">
                                             {{ tache.get_statut_display }}
                                         </span>
                                     </div>
@@ -589,8 +589,11 @@
                                     {% endif %}
                                 </div>
 
-                                <div class="shrink-0">
+                                <div class="shrink-0 flex flex-wrap items-center gap-2">
                                     {% if tache.statut != "TERMINE" %}
+                                        <a href="{% url 'vendeur_apercu_tache_fb' tache.pk %}" class="text-[11px] font-extrabold px-3 py-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 transition-all whitespace-nowrap">
+                                            Aperçu / Canevas
+                                        </a>
                                         <form method="POST" action="{% url 'vendeur_publier_tache_manuelle' tache.pk %}">
                                             {% csrf_token %}
                                             {% if not profil.auto_publier_fb %}

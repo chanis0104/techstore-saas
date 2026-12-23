@@ -1,0 +1,74 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aperçu du canevas Facebook — {{ profil.nom }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen py-8 px-4">
+    <div class="max-w-2xl mx-auto space-y-5">
+        <div class="flex items-center justify-between gap-3">
+            <div>
+                <h1 class="text-lg font-black">Premier échantillon — Canevas Facebook</h1>
+                <p class="text-xs text-slate-500">Validez ce visuel une fois pour les publications automatiques de {{ profil.nom }}.</p>
+            </div>
+            <a href="{% url 'vendeur' %}#marketing-facebook" class="text-xs font-bold px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 shrink-0">
+                ← Retour
+            </a>
+        </div>
+
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="flex items-center gap-3 p-4 border-b border-slate-100">
+                <div class="w-10 h-10 rounded-full bg-blue-600 text-white font-black flex items-center justify-center shrink-0">
+                    {{ apercu.page_nom|slice:":1"|upper }}
+                </div>
+                <div class="min-w-0">
+                    <div class="text-sm font-extrabold truncate">{{ apercu.page_nom }}</div>
+                    <div class="text-[11px] text-slate-500 truncate">Aperçu avant publication · Lien direct : {{ apercu.lien_boutique }}</div>
+                </div>
+            </div>
+
+            <div class="p-4 text-sm whitespace-pre-line text-slate-800">{{ apercu.message }}</div>
+
+            {% if apercu.has_image %}
+                <div class="bg-slate-900">
+                    <img src="{{ apercu.image_src }}" alt="{{ apercu.produit_nom }}" class="w-full max-h-[460px] object-cover">
+                </div>
+            {% endif %}
+
+            <a href="{{ apercu.lien_boutique }}" target="_blank" rel="noopener" class="flex items-center justify-between gap-3 px-4 py-3 bg-slate-50 border-t border-slate-200 hover:bg-slate-100">
+                <div class="min-w-0">
+                    <div class="text-[11px] uppercase tracking-wide text-slate-500">Boutique officielle</div>
+                    <div class="text-sm font-extrabold truncate">{{ apercu.produit_nom }}</div>
+                    {% if apercu.prix_formate %}
+                        <div class="text-xs font-bold text-emerald-700">{{ apercu.prix_formate }}</div>
+                    {% endif %}
+                </div>
+                <span class="px-3.5 py-2 rounded-xl bg-blue-600 text-white text-xs font-extrabold shrink-0">Voir la boutique</span>
+            </a>
+
+            <form method="POST" action="{% url 'vendeur_approuver_canevas_fb' tache.pk %}" class="p-4 border-t border-slate-200 space-y-3">
+                {% csrf_token %}
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Ajuster le texte du canevas (optionnel)</label>
+                    <textarea name="contenu" rows="5" class="w-full rounded-2xl border border-slate-300 p-3 text-xs">{{ tache.contenu }}</textarea>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Consigne de style pour les prochaines publications auto (optionnel)</label>
+                    <input type="text" name="style_canevas" value="{{ profil.canevas_fb_style }}" placeholder="Ex: Ton dynamique, puces courtes, livraison rapide" class="w-full rounded-2xl border border-slate-300 px-3 py-2 text-xs">
+                </div>
+                <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                    <button type="submit" name="publier_maintenant" value="0" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer">
+                        OK, approuver ce canevas
+                    </button>
+                    <button type="submit" name="publier_maintenant" value="1" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer">
+                        OK, approuver et publier maintenant
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</body>
+</html>

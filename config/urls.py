@@ -15,6 +15,8 @@ urlpatterns = [
     path('vendeur/', views.tableau_bord_vendeur, name='vendeur'),
     path('vendeur/marketing/toggle-auto/', views.vendeur_toggle_auto_fb, name='vendeur_toggle_auto_fb'),
     path('vendeur/marketing/planifier-auto/', views.vendeur_planifier_tache_auto, name='vendeur_planifier_tache_auto'),
+    path('vendeur/marketing/tache/<int:tache_id>/apercu/', views.vendeur_apercu_tache_fb, name='vendeur_apercu_tache_fb'),
+    path('vendeur/marketing/tache/<int:tache_id>/approuver-canevas/', views.vendeur_approuver_canevas_fb, name='vendeur_approuver_canevas_fb'),
     path('vendeur/marketing/tache/<int:tache_id>/publier/', views.vendeur_publier_tache_manuelle, name='vendeur_publier_tache_manuelle'),
     path('vendeur/marketing/config-fb/', views.vendeur_config_fb, name='vendeur_config_fb'),
     path(
