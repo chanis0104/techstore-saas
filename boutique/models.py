@@ -39,6 +39,10 @@ class ProfilBoutique(models.Model):
     facebook_page_token = models.TextField(blank=True, null=True)  # Chiffré via crypto_fb.py
     auto_publier_fb = models.BooleanField(default=False)
 
+    # Canevas de publication approuvé par le commerçant (échantillon réutilisable)
+    canevas_fb_approuve = models.BooleanField(default=False)
+    canevas_fb_style = models.TextField(blank=True, default="")
+
     def whatsapp_clean(self):
         """Retourne uniquement les chiffres avec l'indicatif pays pour wa.me"""
         if not self.whatsapp:
@@ -192,6 +196,7 @@ class TacheMarketing(models.Model):
         ('ARTICLE', 'Article (brouillon)'),
     ]
     STATUT_CHOICES = [
+        ('EN_ATTENTE_VALIDATION', 'En attente de validation'),
         ('PLANIFIE', 'Planifié'),
         ('EN_COURS', 'En cours'),
         ('TERMINE', 'Terminé'),
@@ -213,7 +218,7 @@ class TacheMarketing(models.Model):
         null=True,
     )
     date_prevue = models.DateTimeField()
-    statut = models.CharField(max_length=20, choices=STATUT_CHOICES, default='PLANIFIE')
+    statut = models.CharField(max_length=24, choices=STATUT_CHOICES, default='PLANIFIE')
     erreur_log = models.TextField(blank=True, null=True)
     cree_le = models.DateTimeField(auto_now_add=True)
 
@@ -310,3 +315,4 @@ class CodeVerification(models.Model):
     def __str__(self):
         statut = "utilisé" if self.utilise else "actif"
         return f"OTP {self.email} ({statut})"
+
