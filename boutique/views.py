@@ -22,10 +22,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
-from .meta_client import MetaClientError, get_shop_baby_info, publish_shop_baby_post
 
+from .crypto_fb import TokenEncryptionError, chiffrer_token_fb, dechiffrer_token_fb
 from .forms import AvisProduitForm, InscriptionVendeurForm
-from .meta_client import MetaClientError, get_shop_baby_info
+from .meta_client import MetaClientError, get_shop_baby_info, publish_shop_baby_post
 from .models import AvisProduit, CodeVerification, ProfilBoutique, Produit, Reservation, TacheMarketing
 from .services_marketing import (
     executer_tache_manuelle,
@@ -33,7 +33,6 @@ from .services_marketing import (
     planifier_tache_auto,
 )
 from .utils_otp import envoyer_otp_inscription
-from .crypto_fb import TokenEncryptionError, chiffrer_token_fb, dechiffrer_token_fb
 
 
 def _entier(valeur, defaut=0):
@@ -932,6 +931,59 @@ def vendeur_config_fb(request):
     return redirect(f"{reverse('vendeur')}#marketing-facebook")
 
 
+def _user_can_publish_shop_baby(user) -> bool:
+    """Vérifie que l'utilisateur est superuser ou propriétaire d'une boutique Shop Baby."""
+    if not user or not user.is_active:
+        return False
+    if user.is_superuser:
+        return True
+    return ProfilBoutique.objects.filter(
+        user=user,
+        nom__iexact="Shop Baby",
+    ).exists()
+
+
+@require_POST
+@login_required(login_url="connexion")
+def vendeur_shop_baby_test_publish(request):
+    """Test unique de publication sur Shop Baby depuis l'espace vendeur."""
+    est_ajax = (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or "application/json" in (request.headers.get("Accept") or "")
+    )
+    retour = f"{reverse('vendeur')}#marketing-facebook"
+
+    if not _user_can_publish_shop_baby(request.user):
+        if est_ajax:
+            return JsonResponse({"ok": False, "error": "Accès refusé pour cette boutique."}, status=403)
+        messages.error(request, "Accès refusé pour cette boutique.")
+        return redirect(retour)
+
+    message = (request.POST.get("message") or "").strip()
+    link = (request.POST.get("link") or "").strip()
+
+    if not message and not link:
+        if est_ajax:
+            return JsonResponse({"ok": False, "error": "Fournis au moins un message ou un lien."}, status=400)
+        messages.warning(request, "Fournis au moins un message ou un lien à publier.")
+        return redirect(retour)
+
+    try:
+        result = publish_shop_baby_post(message=message, link=link)
+    except MetaClientError as exc:
+        if est_ajax:
+            return JsonResponse({"ok": False, "error": str(exc)}, status=502)
+        messages.error(request, f"Échec publication Shop Baby : {exc}")
+        return redirect(retour)
+
+    if est_ajax:
+        return JsonResponse({"ok": True, "result": result})
+
+    post_id = result.get("id") or "OK"
+    messages.success(request, f"Publication test Shop Baby réussie (ID : {post_id}).")
+    return redirect(retour)
+
+
 @require_GET
 @user_passes_test(lambda u: u.is_active and u.is_superuser, login_url="/admin/login/")
 def shop_baby_status(request):
@@ -948,6 +1000,8 @@ def shop_baby_status(request):
             "name": info.get("name"),
         }
     )
+
+
 @require_POST
 @user_passes_test(lambda u: u.is_active and u.is_superuser, login_url="/admin/login/")
 def shop_baby_test_publish(request):
