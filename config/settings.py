@@ -123,3 +123,11 @@ FACEBOOK_APP_ID = os.environ.get("FACEBOOK_APP_ID", "").strip()
 FACEBOOK_APP_SECRET = os.environ.get("FACEBOOK_APP_SECRET", "").strip()
 FACEBOOK_GRAPH_VERSION = os.environ.get("FACEBOOK_GRAPH_VERSION", "v27.0").strip() or "v27.0"
 FACEBOOK_TOKEN_ENCRYPTION_KEY = os.environ.get("FACEBOOK_TOKEN_ENCRYPTION_KEY", "").strip()
+META_SHOP_BABY_PAGE_ID = os.environ.get("META_SHOP_BABY_PAGE_ID", "101022542717825").strip()
+META_SHOP_BABY_PAGE_TOKEN = os.environ.get("META_SHOP_BABY_PAGE_TOKEN", "").strip()
+print(
+    "[CHECK META]",
+    "PAGE_ID:", META_SHOP_BABY_PAGE_ID,
+    "| TOKEN_LOADED:", bool(META_SHOP_BABY_PAGE_TOKEN),
+    "| LEN:", len(META_SHOP_BABY_PAGE_TOKEN),
+)
