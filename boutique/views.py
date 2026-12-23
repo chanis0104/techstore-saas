@@ -22,6 +22,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
+from .meta_client import MetaClientError, get_shop_baby_info, publish_shop_baby_post
 
 from .forms import AvisProduitForm, InscriptionVendeurForm
 from .meta_client import MetaClientError, get_shop_baby_info
@@ -947,3 +948,16 @@ def shop_baby_status(request):
             "name": info.get("name"),
         }
     )
+@require_POST
+@user_passes_test(lambda u: u.is_active and u.is_superuser, login_url="/admin/login/")
+def shop_baby_test_publish(request):
+    """Route de test interne (POST) pour publier un message sur Shop Baby."""
+    message = (request.POST.get("message") or "").strip()
+    link = (request.POST.get("link") or "").strip()
+
+    try:
+        result = publish_shop_baby_post(message=message, link=link)
+    except MetaClientError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=502)
+
+    return JsonResponse({"ok": True, "result": result})

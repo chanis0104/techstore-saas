@@ -25,4 +25,6 @@ urlpatterns = [
     path('produit/<int:produit_id>/avis/', views.ajouter_avis_produit, name='ajouter_avis_produit'),
     path('assistant-ia/', views.assistant_ia_vue, name='assistant_ia'),
     path('politique-de-confidentialite/', views.politique_confidentialite, name='politique_confidentialite'),
+    path('admin/meta/shop-baby/test-publish/', views.shop_baby_test_publish, name='shop_baby_test_publish'),
+
 ]
