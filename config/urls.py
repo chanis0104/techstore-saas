@@ -3,6 +3,7 @@ from django.urls import path
 from boutique import views
 
 urlpatterns = [
+    path('admin/meta/shop-baby/', views.shop_baby_status, name='shop_baby_status'),
     path('admin/', admin.site.urls),
     path('', views.accueil, name='accueil'),
     path('annuaire/', views.annuaire_boutiques, name='annuaire_boutiques'),

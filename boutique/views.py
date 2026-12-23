@@ -11,7 +11,7 @@ from PIL import Image, ImageOps
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.models import User
 from django.core.cache import cache
@@ -21,9 +21,10 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from .forms import AvisProduitForm, InscriptionVendeurForm
+from .meta_client import MetaClientError, get_shop_baby_info
 from .models import AvisProduit, CodeVerification, ProfilBoutique, Produit, Reservation, TacheMarketing
 from .services_marketing import (
     executer_tache_manuelle,
@@ -928,3 +929,21 @@ def vendeur_config_fb(request):
     profil.save(update_fields=update_fields)
     messages.success(request, "Configuration Facebook enregistrée (jeton chiffré).")
     return redirect(f"{reverse('vendeur')}#marketing-facebook")
+
+
+@require_GET
+@user_passes_test(lambda u: u.is_active and u.is_superuser, login_url="/admin/login/")
+def shop_baby_status(request):
+    """Route interne de diagnostic réservée au superutilisateur."""
+    try:
+        info = get_shop_baby_info()
+    except MetaClientError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=502)
+
+    return JsonResponse(
+        {
+            "ok": True,
+            "id": info.get("id"),
+            "name": info.get("name"),
+        }
+    )
