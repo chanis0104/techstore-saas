@@ -617,8 +617,12 @@ def catalogue_boutique(request, boutique_slug):
             if cache_user_key:
                 cache.set(cache_user_key, 1, timeout=ttl_secondes)
 
-    produits_list = profil.produits.annotate(note_moyenne=Avg("avis__note"), nb_avis=Count("avis")).order_by("-date_ajout")
-    paginator = Paginator(produits_list, 12)
+    produits_list = (
+        profil.produits
+        .annotate(note_moyenne=Avg("avis__note"), nb_avis=Count("avis"))
+        .order_by("-date_ajout")[:200]
+    )
+    paginator = Paginator(produits_list, 200)
     produits = paginator.get_page(request.GET.get("page"))
 
     return render(request, "boutique/catalogue.html", {
