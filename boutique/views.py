@@ -99,7 +99,12 @@ def accueil(request):
     if request.user.is_authenticated and not request.user.is_superuser:
         return redirect("vendeur")
 
-    boutiques = ProfilBoutique.objects.exclude(user__is_superuser=True).order_by("-id")
+    boutiques = (
+        ProfilBoutique.objects
+        .exclude(user__is_superuser=True)
+        .annotate(nb_produits=Count("produits", filter=Q(produits__stock__gt=0)))
+        .order_by("-id")
+    )
     if not boutiques.exists():
         return render(request, "boutique/annuaire_boutiques.html", {"secteurs": ProfilBoutique.SECTEURS})
     if boutiques.count() == 1:
@@ -108,7 +113,7 @@ def accueil(request):
         Produit.objects
         .filter(stock__gt=0, boutique__user__is_superuser=False)
         .select_related("boutique")
-        .order_by("-date_ajout")[:8]
+        .order_by("-date_ajout", "-id")[:6]
     )
     return render(request, "boutique/accueil.html", {
         "boutiques": boutiques,
@@ -117,7 +122,12 @@ def accueil(request):
 
 
 def annuaire_boutiques(request):
-    boutiques = ProfilBoutique.objects.exclude(user__is_superuser=True).order_by("-id")
+    boutiques = (
+        ProfilBoutique.objects
+        .exclude(user__is_superuser=True)
+        .annotate(nb_produits=Count("produits", filter=Q(produits__stock__gt=0)))
+        .order_by("-id")
+    )
     return render(request, "boutique/annuaire_boutiques.html", {
         "boutiques": boutiques,
         "secteurs": ProfilBoutique.SECTEURS,
