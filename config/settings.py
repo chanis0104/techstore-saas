@@ -4,7 +4,7 @@ import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# 1. Clé secrète : obligatoire en production ; repli local uniquement si DEBUG=True
+# 1. ClÃ© secrÃ¨te : obligatoire en production ; repli local uniquement si DEBUG=True
 DEBUG = os.environ.get("DEBUG", "False") == "True"
 
 SECRET_KEY = os.environ.get("SECRET_KEY", "").strip()
@@ -12,9 +12,9 @@ if not SECRET_KEY:
     if DEBUG:
         SECRET_KEY = "dev-only-insecure-secret-key"
     else:
-        raise RuntimeError("SECRET_KEY doit être définie dans l'environnement.")
+        raise RuntimeError("SECRET_KEY doit Ãªtre dÃ©finie dans l'environnement.")
 
-# 2. Hôtes autorisés
+# 2. HÃ´tes autorisÃ©s
 ALLOWED_HOSTS = [
     host.strip()
     for host in os.environ.get(
@@ -33,10 +33,11 @@ CSRF_TRUSTED_ORIGINS = [
     if origin.strip()
 ]
 
-# Proxy HTTPS (Render) & cookies sécurisés
+# Proxy HTTPS (Render) & cookies sÃ©curisÃ©s
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+SECURE_SSL_REDIRECT = not DEBUG
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -78,7 +79,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-# Base de données : PostgreSQL via DATABASE_URL sur Render, SQLite en secours local
+# Base de donnÃ©es : PostgreSQL via DATABASE_URL sur Render, SQLite en secours local
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
@@ -102,7 +103,8 @@ STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 
-# E-mails : SMTP si EMAIL_HOST est défini, console sinon
+# E-mails : SMTP si EMAIL_HOST est dÃ©fini, console sinon
+EMAIL_TIMEOUT = 10
 EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
 if EMAIL_HOST:
     EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"

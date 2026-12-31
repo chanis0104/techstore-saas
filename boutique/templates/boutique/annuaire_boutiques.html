@@ -4,199 +4,96 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nos Boutiques Partenaires</title>
-    <link rel="stylesheet" href="{% static 'css/global.css' %}">
-    <meta name="theme-color" content="#0284c7">
+    <title>Toutes les boutiques — TechStore</title>
+    <meta name="description" content="Trouvez une boutique TechStore par nom ou par catégorie.">
+    <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="/static/manifest.json">
-    <link rel="apple-touch-icon" href="/static/icons/icon-192.jpeg">
-
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    </style>
+    <style>body { font-family: 'Inter', system-ui, sans-serif; }</style>
 </head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between">
-
-    <!-- En-tête -->
-    <header class="px-4 py-4 sm:p-6 max-w-6xl mx-auto w-full flex flex-col sm:flex-row justify-between items-center gap-3 border-b border-slate-800">
-        <div class="w-full sm:w-auto flex justify-between items-center">
-            <div class="text-lg sm:text-xl font-bold text-white tracking-wider flex items-center gap-2">
-                <span>🚀</span> Nos Boutiques
-            </div>
-            <a href="/admin/" class="sm:hidden text-[11px] text-slate-500 hover:text-slate-300 border border-slate-800 px-2.5 py-1 rounded-lg transition">
-                🔒 Admin
-            </a>
-        </div>
-
-        <div class="flex items-center justify-center gap-2 sm:gap-4 w-full sm:w-auto">
-            <a href="/admin/" class="hidden sm:inline-block text-xs text-slate-500 hover:text-slate-300 border border-slate-800 px-3 py-1.5 rounded-lg transition">
-                🔒 Admin
-            </a>
-            <a href="{% url 'connexion' %}" class="flex-1 sm:flex-initial text-center bg-slate-900 sm:bg-transparent border border-slate-800 sm:border-0 text-slate-300 hover:text-white px-3 py-2 text-xs sm:text-sm font-medium rounded-xl transition">
-                Connexion Vendeur
-            </a>
-            <a href="{% url 'inscription' %}" class="flex-1 sm:flex-initial text-center bg-blue-600 hover:bg-blue-500 text-white px-3.5 py-2 sm:px-4 rounded-xl text-xs sm:text-sm font-medium transition shadow-lg shadow-blue-900/20">
-                Créer ma boutique
-            </a>
+    <header class="bg-slate-900 text-white sticky top-0 z-30">
+        <div class="max-w-3xl mx-auto px-4 py-3 space-y-3">
+            <a href="{% url 'accueil' %}" class="inline-block text-lg font-bold">TechStore</a>
+            <input id="recherche" type="search" aria-label="Rechercher par nom ou ville"
+                   placeholder="Rechercher par nom ou ville"
+                   class="w-full bg-white text-slate-900 rounded-lg px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-blue-500">
         </div>
     </header>
 
-    <!-- Corps de la page : Liste des boutiques marchandes -->
-    <main class="max-w-4xl mx-auto px-4 py-8 sm:px-6 sm:py-12 flex-grow w-full">
-        <div class="text-center mb-6 sm:mb-8">
-            <h1 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight mb-2 sm:mb-3">
-                Choisissez votre boutique
-            </h1>
-            <p class="text-slate-400 text-xs sm:text-base">
-                Découvrez les catalogues en ligne de nos marchands partenaires et commandez directement.
-            </p>
-        </div>
+    <main class="max-w-3xl mx-auto w-full px-4 py-5 flex-grow space-y-4">
+        <h1 class="text-2xl font-extrabold">Toutes les boutiques</h1>
 
-        <!-- Filtres rapides par secteur (Glissement horizontal fluide sur mobile) -->
-        <div class="flex items-center sm:justify-center gap-2 mb-6 sm:mb-8 overflow-x-auto sm:flex-wrap pb-2 sm:pb-0 no-scrollbar">
-            <button type="button" onclick="filtrerSecteur('TOUS', this)" class="btn-secteur shrink-0 bg-blue-600 text-white px-3.5 py-1.5 rounded-xl text-xs font-medium transition">
-                Tout voir
-            </button>
-            {% for code, label in secteurs %}
-            <button type="button" onclick="filtrerSecteur('{{ code }}', this)" class="btn-secteur shrink-0 bg-slate-900 border border-slate-800 hover:border-blue-500/50 text-slate-300 px-3.5 py-1.5 rounded-xl text-xs font-medium transition">
-                {{ label }}
-            </button>
-            {% endfor %}
-        </div>
+        <!-- Les filtres sont créés à partir des secteurs réellement présents -->
+        <div id="filtres" class="flex gap-2 overflow-x-auto pb-1"></div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+        <ul id="liste" class="space-y-2.5">
             {% for boutique in boutiques %}
-            <a href="{% url 'catalogue' boutique.slug %}" data-secteur="{{ boutique.secteur }}" class="carte-boutique bg-slate-900 border border-slate-800 hover:border-blue-500/50 p-5 sm:p-6 rounded-2xl transition shadow-lg flex flex-col justify-between group">
-                <div>
-                    <span class="inline-block text-[11px] font-semibold text-blue-400 bg-blue-500/10 border border-blue-500/20 px-2.5 py-0.5 rounded-full mb-3">
-                        {{ boutique.get_secteur_display }}
+            <li class="boutique" data-nom="{{ boutique.nom }} {{ boutique.ville }}" data-secteur="{{ boutique.get_secteur_display }}">
+                <a href="{% url 'catalogue' boutique.slug %}"
+                   class="flex items-center justify-between gap-3 bg-white border border-slate-200 hover:border-blue-600 rounded-lg p-4">
+                    <span class="min-w-0">
+                        <span class="block font-bold truncate">{{ boutique.nom }}</span>
+                        <span class="block text-xs text-slate-500">{{ boutique.get_secteur_display }}{% if boutique.ville %} · {{ boutique.ville }}{% endif %}</span>
                     </span>
-                    <div class="flex flex-wrap items-center gap-2 mb-2">
-                        <h2 class="text-lg sm:text-xl font-bold text-white group-hover:text-blue-400 transition">
-                            {{ boutique.nom }}
-                        </h2>
-                        {% if boutique.est_fondateur %}
-                        <span class="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                            🏅 Fondateur certifié #{{ boutique.rang_fondateur }}
-                        </span>
-                        {% endif %}
-                    </div>
-                    <p class="text-slate-400 text-xs sm:text-sm">
-                        Visiter la vitrine, découvrir les articles et discuter avec l'assistant IA.
-                    </p>
-                </div>
-                <div class="mt-5 sm:mt-6 flex items-center justify-between pt-3.5 sm:pt-4 border-t border-slate-800 text-xs sm:text-sm font-medium text-blue-400">
-                    <span>Accéder au catalogue</span>
-                    <span class="group-hover:translate-x-1 transition">→</span>
-                </div>
-            </a>
+                    <span class="shrink-0 text-sm font-semibold text-blue-600">Voir</span>
+                </a>
+            </li>
             {% endfor %}
-        </div>
+        </ul>
+
+        <p id="vide" class="hidden text-center text-sm text-slate-500 py-6">
+            Aucune boutique trouvée. Essayez un autre nom ou choisissez « Tout ».
+        </p>
+
+        <a href="{% url 'inscription' %}" class="block text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg">
+            Ouvrir ma boutique
+        </a>
     </main>
 
-    <!-- Pied de page -->
-    <footer class="bg-slate-900 border-t border-slate-800 py-5 sm:py-6 text-center text-xs text-slate-500">
-        Plateforme E-Commerce Multi-Tenant SaaS &bull; Tous droits réservés
-        <a href="{% url 'politique_confidentialite' %}">Politique de confidentialité</a>
+    <footer class="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
+        <a href="{% url 'connexion' %}">Connexion vendeur</a>
+        <a href="{% url 'politique_confidentialite' %}" class="ml-4">Confidentialité</a>
     </footer>
 
     <script>
-        function filtrerSecteur(code, bouton) {
-            document.querySelectorAll('.btn-secteur').forEach(btn => {
-                btn.classList.remove('bg-blue-600', 'text-white');
-                btn.classList.add('bg-slate-900', 'border', 'border-slate-800', 'text-slate-300');
+        const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+        const cartes = [...document.querySelectorAll('.boutique')];
+        const champ = document.getElementById('recherche');
+        const filtres = document.getElementById('filtres');
+        let actif = 'Tout';
+
+        function filtrer() {
+            const q = norm(champ.value);
+            let visibles = 0;
+            cartes.forEach(c => {
+                const ok = norm(c.dataset.nom).includes(q) &&
+                           (actif === 'Tout' || c.dataset.secteur === actif);
+                c.classList.toggle('hidden', !ok);
+                if (ok) visibles++;
             });
-            bouton.classList.remove('bg-slate-900', 'border', 'border-slate-800', 'text-slate-300');
-            bouton.classList.add('bg-blue-600', 'text-white');
-
-            document.querySelectorAll('.carte-boutique').forEach(carte => {
-                if (code === 'TOUS' || carte.getAttribute('data-secteur') === code) {
-                    carte.classList.remove('hidden');
-                } else {
-                    carte.classList.add('hidden');
-                }
-            });
-        }
-    </script>
-
-    <!-- Bannière d'installation PWA TechStore -->
-    <div id="pwa-install-banner" style="display: none; position: fixed; bottom: 16px; left: 16px; right: 16px; z-index: 9999; background: #0f172a; color: #ffffff; border: 1px solid #0284c7; border-radius: 14px; padding: 14px 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.35); font-family: sans-serif;">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <img src="/static/icons/icon-192.jpeg" alt="TechStore" style="width: 44px; height: 44px; border-radius: 10px; object-fit: cover;">
-                <div>
-                    <div style="font-weight: 700; font-size: 15px;">Installer TechStore</div>
-                    <div id="pwa-install-desc" style="font-size: 12px; color: #cbd5e1;">Accès rapide depuis votre écran d'accueil</div>
-                </div>
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px;">
-                <button id="pwa-install-accept" style="background: #0284c7; color: #ffffff; border: none; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer;">
-                    Installer
-                </button>
-                <button id="pwa-install-close" aria-label="Fermer" style="background: transparent; color: #94a3b8; border: none; font-size: 20px; line-height: 1; padding: 4px 6px; cursor: pointer;">
-                    &times;
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <script>
-        if ("serviceWorker" in navigator) {
-            window.addEventListener("load", () => {
-                navigator.serviceWorker.register("/sw.js");
+            document.getElementById('vide').classList.toggle('hidden', visibles > 0);
+            [...filtres.children].forEach(b => {
+                const on = b.textContent === actif;
+                b.setAttribute('aria-pressed', on);
+                b.className = 'shrink-0 px-4 py-2 rounded-lg text-sm font-semibold border ' +
+                    (on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-300 text-slate-800');
             });
         }
 
-        (function () {
-            let deferredPrompt = null;
-            const banner = document.getElementById("pwa-install-banner");
-            const desc = document.getElementById("pwa-install-desc");
-            const acceptBtn = document.getElementById("pwa-install-accept");
-            const closeBtn = document.getElementById("pwa-install-close");
+        ['Tout', ...new Set(cartes.map(c => c.dataset.secteur))].forEach(nom => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.textContent = nom;
+            b.onclick = () => { actif = nom; filtrer(); };
+            filtres.appendChild(b);
+        });
 
-            const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-            if (isStandalone || sessionStorage.getItem("pwa_banner_dismissed") === "1") return;
-
-            const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
-
-            window.addEventListener("beforeinstallprompt", (e) => {
-                e.preventDefault();
-                deferredPrompt = e;
-                banner.style.display = "block";
-            });
-
-            if (isIos) {
-                setTimeout(() => {
-                    banner.style.display = "block";
-                }, 3000);
-            }
-
-            acceptBtn.addEventListener("click", async () => {
-                if (deferredPrompt) {
-                    deferredPrompt.prompt();
-                    const { outcome } = await deferredPrompt.userChoice;
-                    deferredPrompt = null;
-                    if (outcome === "accepted") {
-                        banner.style.display = "none";
-                    }
-                } else if (isIos) {
-                    desc.innerHTML = "Appuyez sur <strong>Partager</strong> (carré avec flèche) puis <strong>Sur l'écran d'accueil</strong>.";
-                    acceptBtn.style.display = "none";
-                }
-            });
-
-            closeBtn.addEventListener("click", () => {
-                banner.style.display = "none";
-                sessionStorage.setItem("pwa_banner_dismissed", "1");
-            });
-
-            window.addEventListener("appinstalled", () => {
-                banner.style.display = "none";
-            });
-        })();
+        champ.addEventListener('input', filtrer);
+        filtrer();
     </script>
-
+    <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");</script>
 </body>
 </html>

@@ -2,35 +2,33 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <title>Vérification du code OTP</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vérification du code</title>
+    <link rel="stylesheet" href="{% static 'css/global.css' %}">
+    <meta name="theme-color" content="#0284c7">
+<link rel="manifest" href="/static/manifest.json">
+<link rel="apple-touch-icon" href="/static/icons/icon-192.jpeg">
+
+    <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
-  <h1>Vérification de votre adresse e-mail</h1>
-  <p>Un code à 6 chiffres a été envoyé à <strong>{{ email }}</strong>.</p>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-center items-center p-6">
 
-  {% if messages %}
-    <ul>
-      {% for message in messages %}
-        <li>{{ message }}</li>
-      {% endfor %}
-    </ul>
-  {% endif %}
-
-  <form method="post">
-    {% csrf_token %}
-    <label for="code">Code à 6 chiffres</label>
-    <input type="text" id="code" name="code" maxlength="6" pattern="\d{6}" required autofocus>
-    <button type="submit" name="action" value="verifier">Valider le code</button>
-  </form>
-
-  <form method="post" style="margin-top: 1rem;">
-    {% csrf_token %}
-    <button type="submit" name="action" value="renvoyer">Renvoyer le code</button>
-  </form>
-
-  <p style="margin-top: 1rem;">
-    <a href="{% url 'connexion' %}">Retour à la connexion</a>
-  </p>
+    <main class="bg-slate-900 border border-slate-800 p-8 rounded-2xl w-full max-w-md space-y-4">
+        <h1 class="text-2xl font-bold">Vérifiez votre e-mail</h1>
+        <p class="text-sm text-slate-400">Saisissez le code à 6 chiffres envoyé à <strong>{{ email }}</strong>.</p>
+        {% for message in messages %}<p class="border border-slate-700 rounded-xl p-3 text-sm">{{ message }}</p>{% endfor %}
+        <form method="post" class="space-y-3">
+            {% csrf_token %}
+            <label for="code" class="block text-sm">Code à 6 chiffres</label>
+            <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" required autofocus class="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-3 text-center text-xl tracking-widest">
+            <button type="submit" name="action" value="verifier" class="w-full bg-blue-600 font-medium py-3 rounded-xl">Valider le code</button>
+        </form>
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" name="action" value="renvoyer" class="w-full border border-slate-700 py-3 rounded-xl">Renvoyer le code</button>
+        </form>
+        <a href="{% url 'connexion' %}" class="block text-center text-sm text-blue-400">Retour à la connexion</a>
+    </main>
 </body>
 </html>

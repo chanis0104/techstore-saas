@@ -17,7 +17,7 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db.models import Avg, Count, F, Q
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -104,9 +104,15 @@ def accueil(request):
         return render(request, "boutique/annuaire_boutiques.html", {"secteurs": ProfilBoutique.SECTEURS})
     if boutiques.count() == 1:
         return redirect("catalogue", boutique_slug=boutiques.first().slug)
-    return render(request, "boutique/annuaire_boutiques.html", {
+    nouveautes = (
+        Produit.objects
+        .filter(stock__gt=0, boutique__user__is_superuser=False)
+        .select_related("boutique")
+        .order_by("-date_ajout")[:8]
+    )
+    return render(request, "boutique/accueil.html", {
         "boutiques": boutiques,
-        "secteurs": ProfilBoutique.SECTEURS,
+        "nouveautes": nouveautes,
     })
 
 
@@ -138,6 +144,7 @@ def inscription_vendeur(request):
                 nom=nom_boutique or f"Boutique de {user.username}",
                 secteur=secteur,
                 whatsapp=whatsapp or "",
+                ville=request.POST.get("ville", "").strip()[:80],
             )
             otp_ok = True
             try:
@@ -188,6 +195,8 @@ def verifier_code(request):
             try:
                 envoyer_otp_inscription(user, user.email)
                 messages.success(request, "Un nouveau code a été envoyé.")
+            except ValueError as exc:
+                messages.error(request, str(exc))
             except Exception:
                 messages.error(request, "Impossible d'envoyer l'e-mail pour le moment.")
             return redirect("verifier_code")
@@ -254,7 +263,10 @@ def tableau_bord_vendeur(request):
             profil.nom = request.POST.get("nom", profil.nom)
             profil.secteur = request.POST.get("secteur", profil.secteur)
             profil.whatsapp = request.POST.get("whatsapp", profil.whatsapp)
+            profil.email_contact = request.POST.get("email_contact", profil.email_contact).strip()
             profil.infos_livraison = request.POST.get("infos_livraison", profil.infos_livraison)
+            profil.infos_retours = request.POST.get("infos_retours", profil.infos_retours)
+            profil.ville = request.POST.get("ville", profil.ville).strip()[:80]
             profil.save()
             messages.success(request, "Informations de la boutique mises à jour.")
             return redirect("vendeur")
@@ -293,6 +305,15 @@ def tableau_bord_vendeur(request):
             prod.stock = _entier(request.POST.get("nouveau_stock"), prod.stock)
             prod.save()
             messages.success(request, f"Stock mis à jour pour {prod.nom}.")
+            return redirect("vendeur")
+        elif action == "modifier_produit":
+            prod = get_object_or_404(Produit, id=request.POST.get("produit_id"), boutique=profil)
+            prod.nom = request.POST.get("nom", "").strip()[:200] or prod.nom
+            prod.prix = request.POST.get("prix", "").strip()[:100] or prod.prix
+            if "caracteristiques" in request.POST:
+                prod.caracteristiques = request.POST.get("caracteristiques", "").strip()
+            prod.save(update_fields=["nom", "prix", "caracteristiques"])
+            messages.success(request, "Article modifié.")
             return redirect("vendeur")
         elif action == "supprimer_produit":
             prod = get_object_or_404(Produit, id=request.POST.get("produit_id"), boutique=profil)
@@ -632,6 +653,34 @@ def catalogue_boutique(request, boutique_slug):
     })
 
 
+@require_POST
+def reserver_produit(request, produit_id):
+    """Enregistre la réservation, puis ouvre WhatsApp."""
+    produit = get_object_or_404(Produit, pk=produit_id, stock__gt=0)
+    boutique = produit.boutique
+    numero = boutique.whatsapp_clean()
+    if not numero:
+        messages.warning(request, "Cette boutique n'a pas de numéro WhatsApp.")
+        return redirect("catalogue", boutique_slug=boutique.slug)
+    # Évite les doublons : une réservation par article et par adresse toutes les 5 minutes
+    if cache.add(f"resa_{produit.pk}_{_get_client_ip(request)}", 1, timeout=300):
+        Reservation.objects.create(produit=produit)
+    texte = f"Bonjour, je souhaite réserver : {produit.nom} au prix de {produit.prix_net} FCFA."
+    return redirect(f"https://wa.me/{numero}?" + urlencode({"text": texte}))
+
+
+def service_worker(request):
+    js = """
+self.addEventListener('fetch', e => {
+  if (e.request.mode !== 'navigate') return;
+  e.respondWith(fetch(e.request).catch(() => new Response(
+    '<meta charset="utf-8"><h1>Pas de connexion</h1>',
+    {headers: {'Content-Type': 'text/html; charset=utf-8'}})));
+});
+"""
+    return HttpResponse(js, content_type="application/javascript")
+
+
 def ajouter_avis_produit(request, produit_id):
     produit = get_object_or_404(Produit, pk=produit_id)
     if request.user.is_authenticated and produit.boutique.user_id == request.user.id:
@@ -804,7 +853,8 @@ def _user_can_publish_shop_baby(user) -> bool:
         return False
     if user.is_superuser:
         return True
-    return ProfilBoutique.objects.filter(user=user, nom__iexact="Shop Baby").exists()
+    boutique_id = getattr(settings, "SHOP_BABY_BOUTIQUE_ID", 0)
+    return ProfilBoutique.objects.filter(user=user, pk=boutique_id).exists()
 
 
 @require_POST

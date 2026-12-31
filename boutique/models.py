@@ -29,7 +29,10 @@ class ProfilBoutique(models.Model):
     secteur = models.CharField(max_length=50, choices=SECTEURS, default='TELECOM')
     slug = models.SlugField(max_length=60, unique=True, blank=True)
     whatsapp = models.CharField(max_length=30, blank=True)
+    email_contact = models.EmailField(blank=True)
     infos_livraison = models.TextField(blank=True)
+    infos_retours = models.TextField(blank=True)
+    ville = models.CharField(max_length=80, blank=True)
     vues = models.PositiveIntegerField(default=0)
     date_creation = models.DateTimeField(auto_now_add=True)
 
@@ -176,6 +179,11 @@ class Produit(models.Model):
     image_base64 = models.TextField(blank=True, null=True)
     date_ajout = models.DateTimeField(auto_now_add=True)
 
+    @property
+    def prix_net(self):
+        """Prix sans la devise, que les gabarits ajoutent déjà."""
+        return re.sub(r'\s*(f\s*cfa|fcfa|cfa|f)(\s*(f\s*cfa|fcfa))?\s*$', '', self.prix or '', flags=re.I).strip()
+
     def moyenne_avis(self):
         stats = self.avis.aggregate(moyenne=Avg('note'))
         if stats['moyenne'] is None:
@@ -315,4 +323,3 @@ class CodeVerification(models.Model):
     def __str__(self):
         statut = "utilisé" if self.utilise else "actif"
         return f"OTP {self.email} ({statut})"
-

@@ -11,7 +11,7 @@ _PBKDF2_ITERATIONS = 100_000
 
 
 class TokenEncryptionError(Exception):
-    """Erreur de configuration ou de déchiffrement du jeton Facebook."""
+    """Erreur de configuration ou de dÃ©chiffrement du jeton Facebook."""
 
 
 def _is_debug() -> bool:
@@ -25,13 +25,13 @@ def _get_fernet() -> Fernet:
             return Fernet(raw_key.encode("utf-8"))
         except Exception as exc:
             raise TokenEncryptionError(
-                "FACEBOOK_TOKEN_ENCRYPTION_KEY est invalide (clé Fernet base64 attendue)."
+                "FACEBOOK_TOKEN_ENCRYPTION_KEY est invalide (clÃ© Fernet base64 attendue)."
             ) from exc
 
     if _is_debug():
         secret = (getattr(settings, "SECRET_KEY", "") or "").encode("utf-8")
         if not secret:
-            raise TokenEncryptionError("SECRET_KEY manquante pour dériver la clé Fernet.")
+            raise TokenEncryptionError("SECRET_KEY manquante pour dÃ©river la clÃ© Fernet.")
         derived = hashlib.pbkdf2_hmac(
             "sha256",
             secret,
@@ -43,7 +43,7 @@ def _get_fernet() -> Fernet:
         return Fernet(fernet_key)
 
     raise TokenEncryptionError(
-        "FACEBOOK_TOKEN_ENCRYPTION_KEY doit être définie en production."
+        "FACEBOOK_TOKEN_ENCRYPTION_KEY doit Ãªtre dÃ©finie en production."
     )
 
 
@@ -74,14 +74,14 @@ def dechiffrer_token_fb(
             return fernet.decrypt(payload).decode("utf-8").strip()
         except InvalidToken as exc:
             raise TokenEncryptionError(
-                "Impossible de déchiffrer le jeton Facebook (clé incorrecte ou donnée altérée)."
+                "Impossible de dÃ©chiffrer le jeton Facebook (clÃ© incorrecte ou donnÃ©e altÃ©rÃ©e)."
             ) from exc
 
     allow_plain = _is_debug() if allow_legacy_plain is None else bool(allow_legacy_plain)
     if allow_plain:
         return valeur
 
-    raise TokenEncryptionError("Jeton Facebook non chiffré refusé hors mode DEBUG.")
+    raise TokenEncryptionError("Jeton Facebook non chiffrÃ© refusÃ© hors mode DEBUG.")
 
 
 def est_token_fb_chiffre(valeur_stockee: str) -> bool:

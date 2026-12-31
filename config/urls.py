@@ -31,6 +31,8 @@ urlpatterns = [
     path('b/<slug:boutique_slug>/', views.catalogue_boutique, name='catalogue'),
     path('boutique/<slug:boutique_slug>/', views.catalogue_boutique, name='catalogue_long'),
     path('produit/<int:produit_id>/avis/', views.ajouter_avis_produit, name='ajouter_avis_produit'),
+    path('produit/<int:produit_id>/reserver/', views.reserver_produit, name='reserver_produit'),
+    path('sw.js', views.service_worker, name='service_worker'),
     path('assistant-ia/', views.assistant_ia_vue, name='assistant_ia'),
     path('politique-de-confidentialite/', views.politique_confidentialite, name='politique_confidentialite'),
 ]

@@ -9,7 +9,7 @@ class AvisProduitForm(forms.ModelForm):
         model = AvisProduit
         fields = ['note', 'commentaire']
         widgets = {
-            'note': forms.RadioSelect(choices=[(i, f'{i} ★') for i in range(1, 6)]),
+            'note': forms.RadioSelect(choices=[(i, f'{i} â˜…') for i in range(1, 6)]),
             'commentaire': forms.Textarea(
                 attrs={
                     'rows': 3,
@@ -29,5 +29,5 @@ class InscriptionVendeurForm(UserCreationForm):
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         if User.objects.filter(email__iexact=email, is_active=True).exists():
-            raise forms.ValidationError("Un compte actif utilise déjà cette adresse e-mail.")
+            raise forms.ValidationError("Un compte actif utilise dÃ©jÃ  cette adresse e-mail.")
         return email
