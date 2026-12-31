@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Toutes les boutiques — TechStore</title>
-    <meta name="description" content="Trouvez une boutique TechStore par nom ou par catégorie.">
+    <meta name="description" content="Découvrez les meilleurs catalogues en ligne de nos marchands partenaires et commandez directement.">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="/static/manifest.json">
     <link rel="stylesheet" href="{% static 'css/global.css' %}">
@@ -13,6 +13,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body { font-family: 'Inter', system-ui, sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .ts-bottom-nav {
             position: fixed;
             left: 0;
@@ -31,21 +33,28 @@
                 <a href="{% url 'accueil' %}" class="inline-block text-lg font-bold text-white shrink-0">TechStore</a>
                 <p class="text-xs text-slate-300 italic truncate text-right">Les meilleurs marchands du 237 réunis en un seul point</p>
             </div>
-            <input id="recherche" type="search" aria-label="Rechercher par nom ou ville"
-                   placeholder="Rechercher par nom ou ville"
+            <input id="recherche" type="search" aria-label="Rechercher par nom, secteur ou ville"
+                   placeholder="Rechercher par nom, secteur ou ville"
                    class="w-full bg-white text-slate-900 rounded-lg px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-blue-500">
         </div>
     </header>
 
     <main class="max-w-3xl mx-auto w-full px-4 py-5 flex-grow space-y-4">
-        <h1 class="text-2xl font-extrabold text-slate-900">Toutes les boutiques</h1>
+        <div class="space-y-1.5">
+            <h1 class="text-2xl font-extrabold text-slate-900">Toutes les boutiques</h1>
+            <p class="text-sm text-slate-600">
+                Découvrez les meilleurs catalogues en ligne de nos marchands partenaires et commandez directement.
+            </p>
+        </div>
 
-        <!-- Les filtres sont créés à partir des secteurs réellement présents -->
-        <div id="filtres" class="flex gap-2 overflow-x-auto pb-1"></div>
+        <!-- Filtres fixes : Tout voir + les 10 secteurs officiels -->
+        <div id="filtres" class="flex gap-2 overflow-x-auto pb-1 no-scrollbar"></div>
 
         <ul id="liste" class="boutiques-scroll max-h-[58dvh] sm:max-h-[480px] overflow-y-auto overscroll-contain pr-1 space-y-2.5">
             {% for boutique in boutiques %}
-            <li class="boutique" data-nom="{{ boutique.nom }} {{ boutique.ville }}" data-secteur="{{ boutique.get_secteur_display }}">
+            <li class="boutique"
+                data-nom="{{ boutique.nom }} {{ boutique.ville }} {{ boutique.get_secteur_display }}"
+                data-secteur="{{ boutique.secteur|default:'' }} {{ boutique.get_secteur_display }}">
                 <a href="{% url 'catalogue' boutique.slug %}"
                    class="flex items-center justify-between gap-3 bg-white border border-slate-200 hover:border-blue-600 rounded-lg p-4 transition">
                     <span class="min-w-0">
@@ -66,7 +75,7 @@
         </ul>
 
         <p id="vide" class="hidden text-center text-sm text-slate-500 py-6">
-            Aucune boutique trouvée. Essayez un autre nom ou choisissez « Tout ».
+            Aucune boutique trouvée dans ce secteur. Essayez un autre nom ou choisissez « Tout voir ».
         </p>
 
         <a href="{% url 'inscription' %}" class="block text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition">
@@ -117,31 +126,56 @@
         const cartes = [...document.querySelectorAll('.boutique')];
         const champ = document.getElementById('recherche');
         const filtres = document.getElementById('filtres');
-        let actif = 'Tout';
+
+        const SECTEURS = [
+            { code: 'TOUT', label: 'Tout voir', match: '' },
+            { code: '1', label: '1. Mode et Accessoires', match: 'mode et accessoires' },
+            { code: '2', label: '2. Soins, Beauté et Cosmétiques', match: 'soins beaute et cosmetiques' },
+            { code: '3', label: '3. Télécom, High-Tech et Électronique', match: 'telecom high-tech et electronique' },
+            { code: '4', label: '4. Maison, Décoration et Électroménager', match: 'maison decoration et electromenager' },
+            { code: '5', label: '5. Santé et Bien-être', match: 'sante et bien-etre' },
+            { code: '6', label: '6. Bébé, Enfant et Puériculture', match: 'bebe enfant et puericulture' },
+            { code: '7', label: '7. Sport et Loisirs', match: 'sport et loisirs' },
+            { code: '8', label: '8. Alimentation et Boissons', match: 'alimentation et boissons' },
+            { code: '9', label: '9. Auto, Moto et Bricolage', match: 'auto moto et bricolage' },
+            { code: '10', label: '10. Immobilier et Services', match: 'immobilier et services' }
+        ];
+
+        let actif = 'TOUT';
+
+        function correspondSecteur(carte, secteurObj) {
+            if (!secteurObj || secteurObj.code === 'TOUT') return true;
+            const hay = norm(`${carte.dataset.secteur} ${carte.dataset.nom}`);
+            const codeMatch = hay.startsWith(secteurObj.code + ' ') || hay.includes(' ' + secteurObj.code + ' ');
+            return codeMatch || hay.includes(norm(secteurObj.match));
+        }
 
         function filtrer() {
             const q = norm(champ.value);
+            const secteurObj = SECTEURS.find(s => s.code === actif) || SECTEURS[0];
             let visibles = 0;
+
             cartes.forEach(c => {
-                const ok = norm(c.dataset.nom).includes(q) &&
-                           (actif === 'Tout' || c.dataset.secteur === actif);
+                const ok = norm(c.dataset.nom).includes(q) && correspondSecteur(c, secteurObj);
                 c.classList.toggle('hidden', !ok);
                 if (ok) visibles++;
             });
+
             document.getElementById('vide').classList.toggle('hidden', visibles > 0);
             [...filtres.children].forEach(b => {
-                const on = b.textContent === actif;
+                const on = b.dataset.code === actif;
                 b.setAttribute('aria-pressed', on);
-                b.className = 'shrink-0 px-4 py-2 rounded-lg text-sm font-semibold border ' +
-                    (on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-300 text-slate-800');
+                b.className = 'shrink-0 px-4 py-2 rounded-full text-sm font-semibold border transition ' +
+                    (on ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-300 text-slate-800 hover:border-blue-600');
             });
         }
 
-        ['Tout', ...new Set(cartes.map(c => c.dataset.secteur))].forEach(nom => {
+        SECTEURS.forEach(s => {
             const b = document.createElement('button');
             b.type = 'button';
-            b.textContent = nom;
-            b.onclick = () => { actif = nom; filtrer(); };
+            b.dataset.code = s.code;
+            b.textContent = s.label;
+            b.onclick = () => { actif = s.code; filtrer(); };
             filtres.appendChild(b);
         });
 
