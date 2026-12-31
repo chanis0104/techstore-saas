@@ -35,4 +35,6 @@ urlpatterns = [
     path('sw.js', views.service_worker, name='service_worker'),
     path('assistant-ia/', views.assistant_ia_vue, name='assistant_ia'),
     path('politique-de-confidentialite/', views.politique_confidentialite, name='politique_confidentialite'),
+    path('cgu/', views.cgu, name='cgu'),
+    path('mentions-legales/', views.mentions_legales, name='mentions_legales'),
 ]

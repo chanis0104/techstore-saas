@@ -833,6 +833,14 @@ def politique_confidentialite(request):
     return render(request, "boutique/politique_confidentialite.html")
 
 
+def cgu(request):
+    return render(request, "boutique/cgu.html")
+
+
+def mentions_legales(request):
+    return render(request, "boutique/mentions_legales.html")
+
+
 @login_required(login_url="connexion")
 @require_POST
 def vendeur_config_fb(request):

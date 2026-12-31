@@ -19,7 +19,7 @@
 
         .boutiques-scroll {
             scrollbar-width: thin;
-            scrollbar-color: #334155 transparent;
+            scrollbar-color: #cbd5e1 transparent;
             -webkit-overflow-scrolling: touch;
         }
         .boutiques-scroll::-webkit-scrollbar {
@@ -29,20 +29,30 @@
             background: transparent;
         }
         .boutiques-scroll::-webkit-scrollbar-thumb {
-            background-color: #334155;
+            background-color: #cbd5e1;
             border-radius: 9999px;
+        }
+
+        .ts-bottom-nav {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 45;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
         }
     </style>
     <link rel="manifest" href="/static/manifest.json">
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col pb-20 sm:pb-0">
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
-    <!-- En-tête sombre compact + recherche -->
+    <!-- En-tête bleu nuit compact + recherche -->
     <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30">
         <div class="max-w-3xl mx-auto px-4 pt-3.5 pb-4 space-y-3">
-            <div class="flex items-center justify-between">
-                <a href="{% url 'accueil' %}" class="text-lg font-bold tracking-tight">TechStore</a>
-                <a href="{% url 'annuaire_boutiques' %}" aria-label="Boutiques" class="p-1.5 rounded-[8px] hover:bg-slate-800 transition">
+            <div class="flex items-center justify-between gap-3">
+                <a href="{% url 'accueil' %}" class="text-lg font-bold tracking-tight text-white shrink-0">TechStore</a>
+                <p class="text-xs text-slate-300 italic truncate">Les meilleurs marchands du 237 réunis en un seul point</p>
+                <a href="{% url 'annuaire_boutiques' %}" aria-label="Boutiques" class="p-1.5 rounded-[8px] text-white hover:bg-slate-800 transition shrink-0">
                     <i data-lucide="shopping-cart" class="h-5 w-5" aria-hidden="true"></i>
                 </a>
             </div>
@@ -52,7 +62,7 @@
                     type="search"
                     placeholder="Rechercher un article ou une boutique"
                     oninput="filtrerTout()"
-                    class="w-full bg-slate-950 text-white border border-slate-700 placeholder:text-slate-400 rounded-[8px] pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    class="w-full bg-white text-slate-900 border border-slate-300 placeholder:text-slate-500 rounded-[8px] pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                 <i data-lucide="search" class="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true"></i>
             </div>
@@ -62,7 +72,7 @@
     <main class="max-w-3xl mx-auto w-full px-4 py-6 flex-grow space-y-8">
         <!-- Titre + onglets rapides -->
         <section class="space-y-4">
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white leading-tight">
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 leading-tight">
                 Achetez dans nos boutiques marchandes
             </h1>
 
@@ -70,13 +80,13 @@
                 <button type="button" data-filtre="TOUS" onclick="setFiltre('TOUS', this)" class="filtre-btn shrink-0 bg-blue-600 text-white px-4 py-2 rounded-[8px] text-sm font-semibold">
                     Tout
                 </button>
-                <button type="button" data-filtre="CHAUSSURES" onclick="setFiltre('CHAUSSURES', this)" class="filtre-btn shrink-0 bg-slate-900 border border-slate-700 text-slate-200 px-4 py-2 rounded-[8px] text-sm font-medium">
+                <button type="button" data-filtre="CHAUSSURES" onclick="setFiltre('CHAUSSURES', this)" class="filtre-btn shrink-0 bg-white border border-slate-300 text-slate-700 hover:border-blue-600 px-4 py-2 rounded-[8px] text-sm font-medium">
                     Chaussures
                 </button>
-                <button type="button" data-filtre="VETEMENTS" onclick="setFiltre('VETEMENTS', this)" class="filtre-btn shrink-0 bg-slate-900 border border-slate-700 text-slate-200 px-4 py-2 rounded-[8px] text-sm font-medium">
+                <button type="button" data-filtre="VETEMENTS" onclick="setFiltre('VETEMENTS', this)" class="filtre-btn shrink-0 bg-white border border-slate-300 text-slate-700 hover:border-blue-600 px-4 py-2 rounded-[8px] text-sm font-medium">
                     Vêtements
                 </button>
-                <button type="button" data-filtre="MAROQUINERIE" onclick="setFiltre('MAROQUINERIE', this)" class="filtre-btn shrink-0 bg-slate-900 border border-slate-700 text-slate-200 px-4 py-2 rounded-[8px] text-sm font-medium">
+                <button type="button" data-filtre="MAROQUINERIE" onclick="setFiltre('MAROQUINERIE', this)" class="filtre-btn shrink-0 bg-white border border-slate-300 text-slate-700 hover:border-blue-600 px-4 py-2 rounded-[8px] text-sm font-medium">
                     Sacs
                 </button>
             </div>
@@ -86,27 +96,27 @@
         {% if nouveautes %}
         <section class="space-y-3">
             <div class="flex items-center justify-between gap-2">
-                <h2 class="text-lg font-bold text-white">Nouveautés</h2>
-                <span class="text-xs text-slate-400">6 derniers</span>
+                <h2 class="text-lg font-bold text-slate-900">Nouveautés</h2>
+                <span class="text-xs text-slate-500">6 derniers</span>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
                 {% for produit in nouveautes|slice:":6" %}
                 <article
                     data-recherche="{{ produit.nom|lower }} {{ produit.boutique.nom|lower }}"
                     data-categorie="{{ produit.categorie|default:''|upper }}"
-                    class="carte-produit bg-slate-900 border border-slate-800 rounded-[8px] p-3 flex flex-col justify-between"
+                    class="carte-produit bg-white border border-slate-200 hover:border-blue-600 rounded-[12px] p-3 flex flex-col justify-between transition"
                 >
                     <div>
-                        <div class="bg-slate-800 rounded-[8px] aspect-[4/5] mb-3 overflow-hidden flex items-center justify-center text-xs text-slate-400">
+                        <div class="bg-slate-100 rounded-[8px] aspect-[4/5] mb-3 overflow-hidden flex items-center justify-center text-xs text-slate-400">
                             {% if produit.image_base64 %}
                                 <img src="{{ produit.image_base64 }}" alt="{{ produit.nom }}" loading="lazy" class="w-full h-full object-cover">
                             {% else %}
                                 <i data-lucide="image" class="h-6 w-6" aria-hidden="true"></i>
                             {% endif %}
                         </div>
-                        <h3 class="text-sm font-bold text-white leading-snug line-clamp-2">{{ produit.nom }}</h3>
-                        <p class="text-xs italic text-slate-400 mt-0.5 truncate">{{ produit.boutique.nom }}</p>
-                        <p class="text-sm font-extrabold text-white mt-1.5">{{ produit.prix_net }} FCFA</p>
+                        <h3 class="text-sm font-bold text-slate-900 leading-snug line-clamp-2">{{ produit.nom }}</h3>
+                        <p class="text-xs italic text-slate-500 mt-0.5 truncate">{{ produit.boutique.nom }}</p>
+                        <p class="text-sm font-extrabold text-blue-600 mt-1.5">{{ produit.prix_net }} FCFA</p>
                     </div>
                     <a href="{% url 'catalogue' produit.boutique.slug %}" class="mt-3 block text-center bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold py-2 rounded-[8px] transition">
                         Choisir
@@ -120,8 +130,8 @@
         <!-- Liste épurée des boutiques avec défilement borné et responsive -->
         <section class="space-y-3">
             <div class="flex items-center justify-between gap-2">
-                <h2 class="text-lg font-bold text-white">Boutiques</h2>
-                <span class="text-xs text-slate-400">{{ boutiques|length }}</span>
+                <h2 class="text-lg font-bold text-slate-900">Boutiques</h2>
+                <span class="text-xs text-slate-500">{{ boutiques|length }}</span>
             </div>
             <div class="boutiques-scroll max-h-[52dvh] sm:max-h-[420px] overflow-y-auto overscroll-contain pr-1 space-y-2.5">
                 {% for boutique in boutiques %}
@@ -129,11 +139,11 @@
                     href="{% url 'catalogue' boutique.slug %}"
                     data-recherche="{{ boutique.nom|lower }} {{ boutique.get_secteur_display|lower }}"
                     data-secteur="{{ boutique.secteur|upper }}"
-                    class="carte-boutique bg-slate-900 border border-slate-800 hover:border-blue-500 rounded-[8px] px-4 py-3.5 flex items-center justify-between gap-3 transition"
+                    class="carte-boutique bg-white border border-slate-200 hover:border-blue-600 rounded-[12px] px-4 py-3.5 flex items-center justify-between gap-3 transition"
                 >
-                    <span class="font-bold text-white text-sm sm:text-base truncate">{{ boutique.nom }}</span>
-                    <span class="text-xs text-slate-400 shrink-0 whitespace-nowrap">
-                        {% if boutique.nb_produits is not None %}{{ boutique.nb_produits }}. {% endif %}{{ boutique.get_secteur_display }} &middot; <strong class="text-slate-200 font-medium">Voir</strong>
+                    <span class="font-bold text-slate-900 text-sm sm:text-base truncate">{{ boutique.nom }}</span>
+                    <span class="text-xs text-slate-500 shrink-0 whitespace-nowrap">
+                        {% if boutique.nb_produits is not None %}{{ boutique.nb_produits }}. {% endif %}{{ boutique.get_secteur_display }} &middot; <strong class="text-blue-600 font-semibold">Voir</strong>
                     </span>
                 </a>
                 {% endfor %}
@@ -142,33 +152,41 @@
 
         <!-- CTA création -->
         <section>
-            <a href="{% url 'inscription' %}" class="block w-full text-center bg-slate-900 border border-slate-700 hover:border-blue-500 text-white font-semibold py-3 rounded-[8px] text-sm transition">
+            <a href="{% url 'inscription' %}" class="block w-full text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-[10px] text-sm transition">
                 Ouvrir ma boutique
             </a>
         </section>
     </main>
 
-    <!-- Pied de page utile -->
-    <footer class="bg-slate-900 border-t border-slate-800 py-5 px-4 text-center text-xs text-slate-400">
-        <div class="max-w-3xl mx-auto flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
-            <a href="{% url 'politique_confidentialite' %}" class="hover:text-white">Confidentialité</a>
-            <a href="{% url 'connexion' %}" class="hover:text-white">Connexion vendeur</a>
+    <!-- Pied de page complet (au-dessus de la barre basse fixe) -->
+    <footer class="bg-white border-t border-slate-200 px-4 pt-5 pb-24 text-center text-xs text-slate-600 mt-auto">
+        <div class="max-w-3xl mx-auto space-y-2.5">
+            <p class="font-medium text-slate-800">&copy; 2026 TechStore &mdash; Cameroun. Tous droits réservés.</p>
+            <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+                <a href="{% url 'cgu' %}" class="text-blue-600 hover:text-blue-700 font-medium">CGU</a>
+                <a href="{% url 'politique_confidentialite' %}" class="text-blue-600 hover:text-blue-700 font-medium">Confidentialité</a>
+                <a href="{% url 'mentions_legales' %}" class="text-blue-600 hover:text-blue-700 font-medium">Mentions légales</a>
+                <a href="{% url 'connexion' %}" class="text-slate-600 hover:text-blue-600">Connexion vendeur</a>
+            </div>
+            <p class="text-slate-500">
+                Contact : <a href="tel:01299924516" class="text-slate-700 hover:text-blue-600 font-semibold">01299924516</a>
+            </p>
         </div>
     </footer>
 
-    <!-- Barre de navigation mobile basse -->
-    <nav class="sm:hidden fixed bottom-0 inset-x-0 bg-slate-900 border-t border-slate-800 z-40 grid grid-cols-3 py-2 text-[11px] text-slate-400">
-        <a href="{% url 'accueil' %}" class="flex flex-col items-center gap-0.5 text-blue-400 font-semibold">
+    <!-- Barre de navigation basse fixe (toutes pages) -->
+    <nav aria-label="Navigation principale" class="ts-bottom-nav grid grid-cols-3 bg-white border-t border-slate-200 text-[11px] text-slate-500 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+        <a href="{% url 'accueil' %}" class="flex flex-col items-center justify-center gap-0.5 py-2.5 text-blue-600 font-semibold bg-blue-50/70 transition">
             <i data-lucide="home" class="h-5 w-5" aria-hidden="true"></i>
-            Accueil
+            <span>Accueil</span>
         </a>
-        <a href="{% url 'annuaire_boutiques' %}" class="flex flex-col items-center gap-0.5">
+        <a href="{% url 'annuaire_boutiques' %}" class="flex flex-col items-center justify-center gap-0.5 py-2.5 hover:text-blue-600 transition">
             <i data-lucide="store" class="h-5 w-5" aria-hidden="true"></i>
-            Boutiques
+            <span>Boutiques</span>
         </a>
-        <a href="{% url 'connexion' %}" class="flex flex-col items-center gap-0.5">
+        <a href="{% if request.user.is_authenticated %}{% url 'vendeur' %}{% else %}{% url 'connexion' %}{% endif %}" class="flex flex-col items-center justify-center gap-0.5 py-2.5 hover:text-blue-600 transition">
             <i data-lucide="user" class="h-5 w-5" aria-hidden="true"></i>
-            Compte
+            <span>Compte</span>
         </a>
     </nav>
 
@@ -180,7 +198,7 @@
         function setFiltre(code, btn) {
             filtreActif = code;
             document.querySelectorAll('.filtre-btn').forEach(el => {
-                el.className = 'filtre-btn shrink-0 bg-slate-900 border border-slate-700 text-slate-200 px-4 py-2 rounded-[8px] text-sm font-medium';
+                el.className = 'filtre-btn shrink-0 bg-white border border-slate-300 text-slate-700 hover:border-blue-600 px-4 py-2 rounded-[8px] text-sm font-medium';
             });
             btn.className = 'filtre-btn shrink-0 bg-blue-600 text-white px-4 py-2 rounded-[8px] text-sm font-semibold';
             filtrerTout();

@@ -8,15 +8,29 @@
     <meta name="description" content="Trouvez une boutique TechStore par nom ou par catégorie.">
     <meta name="theme-color" content="#0f172a">
     <link rel="manifest" href="/static/manifest.json">
+    <link rel="stylesheet" href="{% static 'css/global.css' %}">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <style>body { font-family: 'Inter', system-ui, sans-serif; }</style>
+    <style>
+        body { font-family: 'Inter', system-ui, sans-serif; }
+        .ts-bottom-nav {
+            position: fixed;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            z-index: 45;
+            padding-bottom: env(safe-area-inset-bottom, 0px);
+        }
+    </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
-    <header class="bg-slate-900 text-white sticky top-0 z-30">
-        <div class="max-w-3xl mx-auto px-4 py-3 space-y-3">
-            <a href="{% url 'accueil' %}" class="inline-block text-lg font-bold">TechStore</a>
+    <header class="bg-slate-900 text-white sticky top-0 z-30 border-b border-slate-800">
+        <div class="max-w-3xl mx-auto px-4 py-3 space-y-2.5">
+            <div class="flex items-center justify-between gap-3">
+                <a href="{% url 'accueil' %}" class="inline-block text-lg font-bold text-white shrink-0">TechStore</a>
+                <p class="text-xs text-slate-300 italic truncate text-right">Les meilleurs marchands du 237 réunis en un seul point</p>
+            </div>
             <input id="recherche" type="search" aria-label="Rechercher par nom ou ville"
                    placeholder="Rechercher par nom ou ville"
                    class="w-full bg-white text-slate-900 rounded-lg px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -24,19 +38,26 @@
     </header>
 
     <main class="max-w-3xl mx-auto w-full px-4 py-5 flex-grow space-y-4">
-        <h1 class="text-2xl font-extrabold">Toutes les boutiques</h1>
+        <h1 class="text-2xl font-extrabold text-slate-900">Toutes les boutiques</h1>
 
         <!-- Les filtres sont créés à partir des secteurs réellement présents -->
         <div id="filtres" class="flex gap-2 overflow-x-auto pb-1"></div>
 
-        <ul id="liste" class="space-y-2.5">
+        <ul id="liste" class="boutiques-scroll max-h-[58dvh] sm:max-h-[480px] overflow-y-auto overscroll-contain pr-1 space-y-2.5">
             {% for boutique in boutiques %}
             <li class="boutique" data-nom="{{ boutique.nom }} {{ boutique.ville }}" data-secteur="{{ boutique.get_secteur_display }}">
                 <a href="{% url 'catalogue' boutique.slug %}"
-                   class="flex items-center justify-between gap-3 bg-white border border-slate-200 hover:border-blue-600 rounded-lg p-4">
+                   class="flex items-center justify-between gap-3 bg-white border border-slate-200 hover:border-blue-600 rounded-lg p-4 transition">
                     <span class="min-w-0">
-                        <span class="block font-bold truncate">{{ boutique.nom }}</span>
-                        <span class="block text-xs text-slate-500">{{ boutique.get_secteur_display }}{% if boutique.ville %} · {{ boutique.ville }}{% endif %}</span>
+                        <span class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-slate-900 truncate">{{ boutique.nom }}</span>
+                            {% if forloop.counter <= 10 %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                                Promoteur
+                            </span>
+                            {% endif %}
+                        </span>
+                        <span class="block text-xs text-slate-500 mt-0.5">{{ boutique.get_secteur_display }}{% if boutique.ville %} · {{ boutique.ville }}{% endif %}</span>
                     </span>
                     <span class="shrink-0 text-sm font-semibold text-blue-600">Voir</span>
                 </a>
@@ -48,15 +69,48 @@
             Aucune boutique trouvée. Essayez un autre nom ou choisissez « Tout ».
         </p>
 
-        <a href="{% url 'inscription' %}" class="block text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg">
+        <a href="{% url 'inscription' %}" class="block text-center bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-lg transition">
             Ouvrir ma boutique
         </a>
     </main>
 
-    <footer class="border-t border-slate-200 bg-white py-5 text-center text-xs text-slate-500">
-        <a href="{% url 'connexion' %}">Connexion vendeur</a>
-        <a href="{% url 'politique_confidentialite' %}" class="ml-4">Confidentialité</a>
+    <!-- Pied de page complet (au-dessus de la barre basse fixe) -->
+    <footer class="bg-white border-t border-slate-200 px-4 pt-5 pb-24 text-center text-xs text-slate-600 mt-auto">
+        <div class="max-w-3xl mx-auto space-y-2.5">
+            <p class="font-medium text-slate-800">&copy; 2026 TechStore &mdash; Cameroun. Tous droits réservés.</p>
+            <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+                <a href="{% url 'cgu' %}" class="text-blue-600 hover:text-blue-700 font-medium">CGU</a>
+                <a href="{% url 'politique_confidentialite' %}" class="text-blue-600 hover:text-blue-700 font-medium">Confidentialité</a>
+                <a href="{% url 'mentions_legales' %}" class="text-blue-600 hover:text-blue-700 font-medium">Mentions légales</a>
+                <a href="{% url 'connexion' %}" class="text-slate-600 hover:text-blue-600">Connexion vendeur</a>
+            </div>
+            <p class="text-slate-500">
+                Contact : <a href="tel:01299924516" class="text-slate-700 hover:text-blue-600 font-semibold">01299924516</a>
+            </p>
+        </div>
     </footer>
+
+    <!-- Barre de navigation basse fixe (toutes pages) -->
+    <nav aria-label="Navigation principale" class="ts-bottom-nav grid grid-cols-3 bg-white border-t border-slate-200 text-[11px] text-slate-500 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
+        <a href="{% url 'accueil' %}" class="flex flex-col items-center justify-center gap-0.5 py-2.5 hover:text-blue-600 transition">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/>
+            </svg>
+            <span>Accueil</span>
+        </a>
+        <a href="{% url 'annuaire_boutiques' %}" class="flex flex-col items-center justify-center gap-0.5 py-2.5 text-blue-600 font-semibold bg-blue-50/70 transition">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M3 9l1.5-5h15L21 9M4 9h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9zm5 4h6"/>
+            </svg>
+            <span>Boutiques</span>
+        </a>
+        <a href="{% if request.user.is_authenticated %}{% url 'vendeur' %}{% else %}{% url 'connexion' %}{% endif %}" class="flex flex-col items-center justify-center gap-0.5 py-2.5 hover:text-blue-600 transition">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/>
+            </svg>
+            <span>Compte</span>
+        </a>
+    </nav>
 
     <script>
         const norm = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
