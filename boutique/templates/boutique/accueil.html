@@ -184,7 +184,3 @@
     <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");</script>
 </body>
 </html>
-```[cite: 32]
-
-### Remarque prod (WhiteNoise / CSP)
-* En production, si tu veux éviter tout blocage CDN ou coupure réseau, héberger `lucide.min.js` dans `static/js/` (puis `collectstatic`) est plus fiable qu'un lien `unpkg`.
