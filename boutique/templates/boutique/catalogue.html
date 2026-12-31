@@ -32,40 +32,26 @@
     class="bg-slate-50 text-slate-900 min-h-screen flex flex-col"
     style="background-color: #f8fafc; color: #0f172a; font-family: sans-serif; min-height: 100vh; display: flex; flex-direction: column; margin: 0;">
 
-    <!-- En-tête de la Boutique (Fixé en haut, 3 zones en haut + slogan au milieu) -->
-    <header class="bg-slate-900/95 backdrop-blur-md border-b border-slate-800 px-4 py-3 sm:py-4 shadow-md fixed top-0 left-0 right-0 z-40">
-        <div class="max-w-6xl mx-auto space-y-2.5">
-            <!-- Ligne 1 : Gauche (Boutiques) | Centre (Slogan) | Droite (Ville/Secteur) -->
-            <div class="grid grid-cols-[auto_1fr_auto] items-center gap-2 text-xs">
-                <a href="{% url 'annuaire_boutiques' %}" class="inline-flex items-center gap-1 text-blue-400 hover:text-blue-300 font-medium whitespace-nowrap transition">
-                    &larr; Boutiques
-                </a>
-                <p class="text-center text-slate-200 italic truncate px-2">
-                    Les meilleurs marchands du 237 réunis en un seul point
-                </p>
-                <span class="text-slate-400 font-medium whitespace-nowrap text-right">
-                    {% if profil.ville %}{{ profil.ville }}{% else %}{{ profil.get_secteur_display }}{% endif %}
-                </span>
-            </div>
+    <!-- Bandeau du haut (défile avec la page) -->
+    <div style="background: #0f172a; color: #cbd5e1; padding: 12px 16px 4px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; max-width: 72rem; margin: 0 auto;">
+            <a href="{% url 'annuaire_boutiques' %}" style="color: #93c5fd; text-decoration: none; font-size: 13px; font-weight: 600; padding: 6px 0;">&larr; Boutiques</a>
+            <span style="font-size: 12px; background: #1e293b; padding: 5px 12px; border-radius: 999px;">{% if profil.ville %}{{ profil.ville }}{% else %}{{ profil.get_secteur_display }}{% endif %}</span>
+        </div>
+        <p style="text-align: center; font-size: 11px; font-style: italic; margin: 8px 0 0;">Les meilleurs marchands du 237 réunis en un seul point</p>
+    </div>
 
-            <!-- Ligne 2 : Nom de la boutique + Actions Panier / WhatsApp -->
-            <div class="flex flex-col md:flex-row justify-between items-center gap-2.5 sm:gap-4">
-                <div class="text-center md:text-left w-full md:w-auto">
-                    <h1 class="text-lg sm:text-3xl font-bold tracking-tight text-white leading-tight">{{ profil.nom }}</h1>
-                </div>
-                <div class="flex items-center justify-center gap-2 sm:gap-3 w-full md:w-auto">
-                    <!-- Bouton Panier -->
-                    <button type="button" onclick="ouvrirPanier()" class="flex-1 md:flex-initial justify-center bg-blue-600 hover:bg-blue-500 text-white font-medium px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl text-xs sm:text-sm transition flex items-center gap-2 shadow-lg shadow-blue-900/20 cursor-pointer">
-                        Panier
-                        <span id="panier-compteur" class="bg-white text-slate-900 text-xs font-extrabold px-2 py-0.5 rounded-full">0</span>
-                    </button>
-
-                    {% if profil.whatsapp_clean %}
-                    <a href="https://wa.me/{{ profil.whatsapp_clean }}" target="_blank" rel="noopener noreferrer" class="flex-1 md:flex-initial justify-center bg-emerald-600 hover:bg-emerald-500 text-white font-medium px-4 py-2 sm:px-5 sm:py-2.5 rounded-xl text-xs sm:text-sm transition flex items-center gap-2 shadow-lg shadow-emerald-900/20">
-                        WhatsApp Vendeur
-                    </a>
-                    {% endif %}
-                </div>
+    <!-- En-tête fixé : nom de la boutique, panier et WhatsApp -->
+    <header style="position: sticky; top: 0; z-index: 40; background: #0f172a; padding: 8px 16px 12px; box-shadow: 0 4px 12px rgba(15,23,42,.18);">
+        <div style="max-width: 72rem; margin: 0 auto;">
+            <h1 style="margin: 0 0 10px; text-align: center; color: #fff; font-size: 22px; font-weight: 800; line-height: 1.2;">{{ profil.nom }}</h1>
+            <div style="display: flex; gap: 10px;">
+                <button type="button" onclick="ouvrirPanier()" style="flex: 1; min-height: 44px; background: #2563eb; color: #fff; border: 0; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;">
+                    Panier <span id="panier-compteur" style="background: #fff; color: #0f172a; border-radius: 999px; padding: 2px 8px; margin-left: 6px;">0</span>
+                </button>
+                {% if profil.whatsapp_clean %}
+                <a href="https://wa.me/{{ profil.whatsapp_clean }}" target="_blank" rel="noopener noreferrer" style="flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; background: #059669; color: #fff; text-decoration: none; border-radius: 10px; font-size: 13px; font-weight: 700;">WhatsApp Vendeur</a>
+                {% endif %}
             </div>
         </div>
     </header>
@@ -75,44 +61,39 @@
         Article ajouté au panier !
     </div>
 
-    <!-- Bouton flottant pour ouvrir/fermer l'Assistant IA (au-dessus de la barre basse fixe) -->
-    <button type="button" onclick="toggleChatIA()" style="position: fixed; bottom: 84px; right: 20px; z-index: 50; background: #2563eb; color: white; border: 1px solid rgba(255, 255, 255, 0.2); padding: 12px 20px; border-radius: 9999px; font-weight: bold; cursor: pointer; display: flex; align-items: center; gap: 8px; box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.35);">
+    <!-- Bouton flottant de l'Assistant IA -->
+    <button type="button" onclick="toggleChatIA()" style="position: fixed; bottom: 76px; right: 12px; z-index: 50; background: #2563eb; color: white; border: 1px solid rgba(255, 255, 255, 0.2); padding: 8px 12px; border-radius: 9999px; font-weight: bold; cursor: pointer; box-shadow: 0 20px 35px -10px rgba(15, 23, 42, 0.35);">
         <span style="font-size: 12px;">Assistant IA</span>
     </button>
 
-    <!-- Fenêtre Flottante du Chat IA -->
+    <!-- Fenêtre flottante du chat IA -->
     <div id="modal-chat-ia" style="display: none; position: fixed; bottom: 144px; right: 16px; width: 92%; max-width: 380px; height: 440px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 24px; z-index: 9999; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25); flex-direction: column; overflow: hidden;">
-        <!-- En-tête du Chat -->
         <div style="display: flex; align-items: center; justify-content: space-between; background: #0f172a; padding: 12px 16px; border-bottom: 1px solid #1e293b;">
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <div>
-                    <h3 style="font-weight: bold; color: white; font-size: 14px; margin: 0;">Assistant Virtuel</h3>
-                    <p style="font-size: 10px; color: #4ade80; margin: 0; font-weight: 500;">En ligne - Posez vos questions</p>
-                </div>
+            <div>
+                <h3 style="font-weight: bold; color: white; font-size: 14px; margin: 0;">Assistant Virtuel</h3>
+                <p style="font-size: 10px; color: #4ade80; margin: 0; font-weight: 500;">En ligne - Posez vos questions</p>
             </div>
-            <button type="button" onclick="toggleChatIA()" style="background: none; border: none; color: #cbd5e1; font-size: 1.25rem; font-weight: bold; cursor: pointer; padding: 0 8px;">&times;</button>
+            <button type="button" onclick="toggleChatIA()" aria-label="Fermer" style="background: none; border: none; color: #cbd5e1; font-size: 1.25rem; font-weight: bold; cursor: pointer; padding: 0 8px;">&times;</button>
         </div>
 
-        <!-- Boîte de dialogue -->
         <div id="chat-box" style="flex-grow: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; background: #f8fafc;">
             <div style="background: #ffffff; border: 1px solid #e2e8f0; padding: 12px; border-radius: 16px; color: #0f172a; max-width: 85%; line-height: 1.5;">
                 Bonjour ! Je suis l'assistant de <strong>{{ profil.nom }}</strong>. Quel produit recherchez-vous aujourd'hui ?
             </div>
         </div>
 
-        <!-- Formulaire de saisie -->
         <form id="chat-form" onsubmit="envoyerMessageIA(event)" style="padding: 12px; background: #ffffff; border-top: 1px solid #e2e8f0; display: flex; gap: 8px;">
-            <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" style="flex-grow: 1; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 8px 12px; font-size: 13px; color: #0f172a; outline: none;">
+            <input type="text" id="chat-input" placeholder="Écrivez votre message..." autocomplete="off" style="flex-grow: 1; min-width: 0; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 8px 12px; font-size: 13px; color: #0f172a; outline: none;">
             <button type="submit" style="background: #2563eb; color: white; border: none; padding: 8px 14px; border-radius: 12px; font-weight: 500; font-size: 13px; cursor: pointer;">
                 Envoyer
             </button>
         </form>
     </div>
 
-    <!-- Modale de Zoom sur l'image du produit -->
+    <!-- Modale de zoom sur l'image du produit -->
     <div id="modal-image" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); z-index: 99999; align-items: center; justify-content: center; padding: 16px;">
         <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 24px; max-width: 480px; width: 100%; padding: 20px; display: flex; flex-direction: column; gap: 16px; position: relative; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);">
-            <button type="button" onclick="fermerImageModal()" style="position: absolute; top: 15px; right: 15px; background: #f1f5f9; border: none; color: #0f172a; width: 32px; height: 32px; border-radius: 50%; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10;">&times;</button>
+            <button type="button" onclick="fermerImageModal()" aria-label="Fermer" style="position: absolute; top: 15px; right: 15px; background: #f1f5f9; border: none; color: #0f172a; width: 32px; height: 32px; border-radius: 50%; font-weight: bold; cursor: pointer; display: flex; align-items: center; justify-content: center; z-index: 10;">&times;</button>
             <div style="width: 100%; height: 320px; border-radius: 16px; overflow: hidden; background: #f1f5f9; display: flex; align-items: center; justify-content: center;">
                 <img id="modal-img-src" src="" alt="" style="max-width: 100%; max-height: 100%; object-fit: contain;">
             </div>
@@ -124,27 +105,24 @@
         </div>
     </div>
 
-    <!-- Corps de la page / Catalogue avec flex-grow pour pousser le footer tout en bas -->
-    <main style="max-width: 72rem; margin: 0 auto; padding: 16px; flex-grow: 1; width: 100%; padding-top: 156px; padding-bottom: 116px; box-sizing: border-box;">
+    <!-- Catalogue -->
+    <main style="max-width: 72rem; margin: 0 auto; padding: 16px; flex-grow: 1; width: 100%; padding-top: 16px; padding-bottom: 116px; box-sizing: border-box;">
 
-        <!-- En-tête de section avec le titre et le compteur de visiteurs -->
         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 20px; flex-wrap: wrap; gap: 10px;">
             <h2 style="font-size: 1.1rem; font-weight: 700; color: #0f172a; margin: 0;">
                 Articles Disponibles ({{ total_produits|default:produits.paginator.count }})
             </h2>
-            <div style="font-size: 12px; color: #475569; display: flex; align-items: center; gap: 6px; background: #ffffff; border: 1px solid #e2e8f0; padding: 6px 12px; border-radius: 10px;">
-                <span><strong style="color: #2563eb;">{{ profil.vues|default:0 }}</strong> visites</span>
+            <div style="font-size: 12px; color: #475569; background: #ffffff; border: 1px solid #e2e8f0; padding: 6px 12px; border-radius: 10px;">
+                <strong style="color: #2563eb;">{{ profil.vues|default:0 }}</strong> visites
             </div>
         </div>
 
         {% if produits %}
-            <!-- Grille responsive : 2 colonnes sur mobile, 3 sur tablette, 4 sur PC -->
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-6" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;">
                 {% for produit in produits %}
                 <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04);">
 
                     {% if produit.image_base64 %}
-                    <!-- Image cliquable pour zoomer en grand via attributs data-* -->
                     <div
                         data-titre="{{ produit.nom }}"
                         data-prix="{{ produit.prix_net }}"
@@ -159,7 +137,6 @@
                         <span style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #2563eb; font-weight: 700; margin-bottom: 4px;">{{ produit.get_categorie_display|default:produit.categorie }}</span>
                         <h3 style="font-size: 14px; font-weight: bold; color: #0f172a; margin: 0 0 6px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">{{ produit.nom }}</h3>
 
-                        <!-- Notes + lien Noter -->
                         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin-bottom: 8px; gap: 6px;">
                             <span style="color: #d97706; font-weight: 600;">
                                 {% if produit.note_moyenne %}
@@ -173,15 +150,14 @@
                             </a>
                         </div>
 
-                        <!-- Bouton pour afficher/masquer les caractéristiques -->
                         {% if produit.caracteristiques %}
                         <div style="margin-bottom: 12px;">
                             <button type="button" data-id="{{ produit.id }}" onclick="toggleCaracteristiques(this.dataset.id)" style="display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 6px; font-size: 11px; font-weight: 600; color: #2563eb; background: #eff6ff; border: 1px solid #bfdbfe; padding: 6px 10px; border-radius: 10px; cursor: pointer;">
                                 <span>Fiche technique</span>
-                                <span id="arrow-{{ produit.id }}" style="transition: transform 0.2s;">v</span>
+                                <span id="arrow-{{ produit.id }}" style="display: inline-flex; transition: transform 0.2s;">
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+                                </span>
                             </button>
-
-                            <!-- Contenu des caractéristiques (Caché par défaut) -->
                             <div id="carac-{{ produit.id }}" style="display: none; margin-top: 8px; background: #f8fafc; border: 1px solid #e2e8f0; padding: 10px; border-radius: 10px; font-size: 11px; color: #334155; line-height: 1.4;">
                                 {{ produit.caracteristiques }}
                             </div>
@@ -248,17 +224,15 @@
 
     </main>
 
-    <!-- Fenêtre Modale du Panier -->
+    <!-- Fenêtre modale du panier -->
     <div id="modal-panier" style="display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.75); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
         <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 24px; max-width: 400px; width: 100%; padding: 24px; display: flex; flex-direction: column; gap: 20px; box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.35);">
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px;">
                 <h3 style="font-weight: bold; font-size: 1.1rem; color: #0f172a; margin: 0;">Votre Panier</h3>
-                <button type="button" onclick="fermerPanier()" style="background: none; border: none; color: #64748b; font-size: 1.5rem; font-weight: bold; cursor: pointer;">&times;</button>
+                <button type="button" onclick="fermerPanier()" aria-label="Fermer" style="background: none; border: none; color: #64748b; font-size: 1.5rem; font-weight: bold; cursor: pointer;">&times;</button>
             </div>
 
-            <div id="panier-liste" style="display: flex; flex-direction: column; gap: 12px; max-height: 250px; overflow-y: auto; font-size: 14px;">
-                <!-- Contenu généré par JavaScript -->
-            </div>
+            <div id="panier-liste" style="display: flex; flex-direction: column; gap: 12px; max-height: 250px; overflow-y: auto; font-size: 14px;"></div>
 
             <div style="border-top: 1px solid #e2e8f0; padding-top: 16px; display: flex; flex-direction: column; gap: 12px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: bold;">
@@ -277,7 +251,7 @@
         </div>
     </div>
 
-    <!-- Pied de page complet (au-dessus de la barre basse fixe) -->
+    <!-- Pied de page -->
     <footer style="background: #ffffff; border-top: 1px solid #e2e8f0; text-align: center; padding: 20px 16px 88px 16px; font-size: 12px; color: #475569; margin-top: auto;">
         <div style="max-width: 72rem; margin: 0 auto; display: flex; flex-direction: column; gap: 8px;">
             <p style="font-weight: 600; color: #0f172a; margin: 0;">&copy; 2026 TechStore &mdash; Cameroun. Tous droits réservés.</p>
@@ -287,12 +261,12 @@
                 <a href="{% url 'mentions_legales' %}" style="color: #2563eb; text-decoration: none; font-weight: 500;">Mentions légales</a>
             </div>
             <p style="color: #64748b; margin: 0;">
-                Contact : <a href="tel:01299924516" style="color: #334155; text-decoration: none; font-weight: 600;">01299924516</a>
+                Contact : <a href="tel:+201299924516" style="color: #334155; text-decoration: none; font-weight: 600;">+20 129 992 4516</a>
             </p>
         </div>
     </footer>
 
-    <!-- Barre de navigation basse fixe (toutes pages) -->
+    <!-- Barre de navigation basse fixe -->
     <nav aria-label="Navigation principale" class="ts-bottom-nav grid grid-cols-3 bg-white border-t border-slate-200 text-[11px] text-slate-500 shadow-[0_-4px_16px_rgba(15,23,42,0.06)]">
         <a href="{% url 'accueil' %}" class="flex flex-col items-center justify-center gap-0.5 py-2.5 hover:text-blue-600 transition">
             <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -314,7 +288,6 @@
         </a>
     </nav>
 
-    <!-- Scripts JavaScript purs -->
     <script>
         const BODY_DATA = document.body.dataset;
         const echap = (s) => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -323,7 +296,7 @@
         panier.forEach(i => i.prix = String(i.prix).replace(/(\s*(f\s*cfa|fcfa|cfa|f))+\s*$/i, "").trim());
 
         function ajusterGrillePC() {
-            const grid = document.querySelector(".grid");
+            const grid = document.querySelector("main .grid");
             if (grid) {
                 if (window.innerWidth >= 1024) {
                     grid.style.gridTemplateColumns = "repeat(4, minmax(0, 1fr))";
